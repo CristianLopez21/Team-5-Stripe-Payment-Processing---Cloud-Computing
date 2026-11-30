@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://team5.local/contracts/payment-event.json",
+  "title": "PaymentEvent (STATUS: DRAFT)",
+  "description": "Cuerpo de cada mensaje en la cola payment-events y en outbox.payload. Producido por P2 (payment_api) y por P3 (outbox_relay, que reenvía el payload tal cual); consumido por P3 (ledger_worker). El ledger_worker publica en notifications el mismo evento con el campo 'ledger_journal_id' añadido.",
+  "type": "object",
+  "required": ["event_id", "event_type", "schema_version", "payment_id", "seller_id", "amount_minor", "currency", "status", "occurred_at", "trace_id"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": { "type": "string", "description": "UUID v4. Clave de deduplicación (processed_events). Igual a outbox.event_id." },
+    "event_type": { "type": "string", "enum": ["payment.authorized", "payment.failed", "payment.pending", "payment.requires_review"] },
+    "schema_version": { "type": "integer", "const": 1 },
+    "payment_id": { "type": "string", "pattern": "^pay_" },
+    "seller_id": { "type": "string" },
+    "amount_minor": { "type": "integer", "minimum": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "status": { "type": "string", "enum": ["authorized", "failed", "pending", "requires_review"] },
+    "failure_reason": { "type": ["string", "null"] },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "trace_id": { "type": "string" },
+    "ledger_journal_id": { "type": "string", "description": "Solo en la cola notifications (lo añade ledger_worker)." }
+  },
+  "examples": [
+    {
+      "event_id": "6f1c2b0e-7a51-4d1e-9a3b-1b2c3d4e5f60",
+      "event_type": "payment.authorized",
+      "schema_version": 1,
+      "payment_id": "pay_01JABCDEFGHJKMNPQRSTV",
+      "seller_id": "sel_123",
+      "amount_minor": 2500,
+      "currency": "USD",
+      "status": "authorized",
+      "failure_reason": null,
+      "occurred_at": "2026-12-01T15:04:05Z",
+      "trace_id": "tr_8c1d"
+    }
+  ]
+}

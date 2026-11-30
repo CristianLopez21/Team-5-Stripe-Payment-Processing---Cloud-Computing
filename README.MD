@@ -15,7 +15,7 @@
 The base structure of this project is organized as follows:
 
 * **`delivery_1/`**: Requirements specification report and supporting diagrams.
-* **`delivery_2/`**: Software architecture document (future).
-* **`delivery_3/`**: Cloud architecture document (future).
-* **`delivery_4/`**: Prototype, resilience report, and final architecture (future).
-* **`prototype/`**: AWS Academy vertical slice prototype (future).
+* **`delivery_2/`**: Software architecture document.
+* **`delivery_3/`**: Cloud architecture document.
+* **`delivery_4/`**: Prototype, resilience report, and final architecture (in progress; work plan in `delivery_4/plan/`).
+* **`prototype/`**: Vertical slice prototype (UC-01 Make a Payment) on the Floci AWS emulator (in progress).
