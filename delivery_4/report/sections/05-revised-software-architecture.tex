@@ -1,5 +1,128 @@
-% OWNER: P2 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
+% OWNER: P2 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Revised Software Architecture}
 \label{sec:05-revised-software-architecture}
 
-% TODO
+\subsection{Service Responsibilities}
+The prototype implements a vertical slice of UC-01, \emph{Make a Payment}. It preserves the
+logical responsibilities from Delivery~2 while replacing production-scale services with small,
+locally testable Lambda functions.
+
+\begin{center}
+\small
+\begin{tabular}{p{3.1cm}p{4.0cm}p{7.1cm}}
+\toprule
+Logical service & Prototype component & Responsibility and boundary \\
+\midrule
+Payment Orchestrator & \texttt{t5-payment-api} & Validates API Gateway requests, reserves the
+idempotency key, coordinates fraud and bank calls, persists the final payment state and outbox
+event, and returns the synchronous result. \\
+Fraud Detection & \texttt{t5-fraud-scoring} & Applies deterministic prototype rules based on
+amount and test token. Production scoring, feature retrieval, and model operations remain those
+defined in Delivery~3. \\
+Network Gateway & \texttt{t5-bank-sim} & Replaces external acquiring/banking integrations with
+deterministic test tokens and configurable latency, error, and timeout injection. \\
+Payment Store / Event Publisher & PostgreSQL \texttt{payments} and \texttt{outbox} & Stores the
+payment and its durable event. The API publishes to SQS after commit; the outbox relay owned by P3
+is the recovery path if direct publication fails. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The public API remains \texttt{POST /v1/payments} and
+\texttt{GET /v1/payments/\{payment\_id\}}. The create request uses integer minor currency units,
+never floating-point amounts. A trace identifier is returned to the caller and propagated into
+logs and the payment event.
+
+\subsection{Data Architecture and Consistency}
+The prototype uses PostgreSQL for payment state and the transactional outbox, and DynamoDB for
+idempotency records. This keeps the financial state and its event atomic without requiring a
+distributed transaction across PostgreSQL, DynamoDB, and SQS.
+
+\begin{itemize}
+  \item \textbf{Payment state (DS-02).} A payment is first inserted as
+        \texttt{processing}. Its terminal state and corresponding outbox row are written in one
+        PostgreSQL transaction. The database enforces a unique payment idempotency key.
+  \item \textbf{Idempotency (DS-03).} DynamoDB stores a seller-scoped key, request hash, state,
+        stable payment ID, a 20-second lease, and—after completion—the original HTTP status and
+        response body. A repeated key with a different body returns 409. A completed request
+        replays the original response. An active \texttt{in\_progress} request returns 409 with
+        \texttt{Retry-After}; an expired lease is conditionally reclaimed and reconciled with
+        PostgreSQL before any service is called again.
+  \item \textbf{Event delivery.} After PostgreSQL commits, the API attempts to publish the
+        outbox payload to \texttt{t5-payment-events}. A failed send does not undo the payment;
+        P3's scheduled relay can publish the unsent row later.
+  \item \textbf{At-least-once edge.} If SQS accepts a message but the API cannot mark
+        \texttt{outbox.sent\_at}, the relay may publish the same event again. Consumers must
+        deduplicate using \texttt{event\_id}; this is not an exactly-once transport guarantee.
+  \item \textbf{Recovery edge.} PostgreSQL and DynamoDB do not share a transaction. If the
+        process terminates after writing the reservation but before completing it, a retry waits
+        for the lease and then reconciles PostgreSQL. A missing payment row can be safely
+        reprocessed with the reserved payment ID. A row still marked \texttt{processing} becomes
+        \texttt{pending}, with its outbox event inserted atomically; the bank authorization is
+        never repeated. A terminal row is used to rebuild and save the original response. The
+        proposed contract amendment is still a draft and must be submitted as a contracts-only PR
+        and approved by the affected owners before the code change is merged.
+\end{itemize}
+
+For the local prototype, PostgreSQL runs as a single Docker container so Scenario~C can stop it
+deterministically. With \texttt{USE\_EMULATOR=false}, Terraform creates a single PostgreSQL RDS
+instance. Both are deliberately smaller than Delivery~3's sharded, Multi-AZ Aurora design; the
+prototype does not claim production shard-level availability or capacity.
+
+\subsection{ADR-D4-01: Fargate to Lambda in the Prototype}
+\textbf{Context.} Delivery~3 selects ECS Fargate as the primary compute platform. The prototype
+needs a reproducible local vertical slice that the team can deploy with Floci and exercise under
+failure.
+
+\textbf{Decision.} Deploy the six prototype functions on AWS Lambda using Python 3.12. Keep
+Fargate as the production architecture rather than treating this prototype decision as a
+replacement for Delivery~3.
+
+\textbf{Consequences.} The prototype has a small deployment footprint and uses the same handler
+shape for local and AWS execution. It also exposes cold-start and in-flight invocation failure
+behavior, and it does not reproduce ALB health checks, ECS task placement, or Fargate capacity
+planning. Scenario~A measures the local execution-environment replacement; it is not a production
+Fargate failover measurement.
+
+\textbf{Reversion path.} Package the synchronous services as containers, deploy them as Fargate
+tasks behind the Delivery~3 ALB, and retain the API, idempotency, PostgreSQL transaction, and
+event contracts. Re-run load and resilience tests because connection pooling and scaling behavior
+change with the compute model.
+
+\subsection{ADR-D4-02: Fragmented Aurora to One PostgreSQL Instance in the Prototype}
+\textbf{Context.} Delivery~3 distributes relational data across Aurora PostgreSQL clusters and
+shards. The prototype must execute the payment/outbox transaction locally and allow a controlled
+database outage test.
+
+\textbf{Decision.} Use one PostgreSQL 16 instance for payments, outbox, and the prototype ledger.
+Locally this is the \texttt{t5-postgres} Docker container; the optional real-AWS path provisions a
+single RDS PostgreSQL instance.
+
+\textbf{Consequences.} The single database makes the payment/outbox transaction concrete and
+Scenario~C reproducible, but removes shard isolation, horizontal write scaling, and Aurora
+Multi-AZ failover. Contention and outage impact are therefore greater than in the production
+design.
+
+\textbf{Reversion path.} Restore the Delivery~3 Aurora clusters and shard-routing strategy,
+assign each service its production data ownership boundary, and keep the payment status plus
+outbox insert in one transaction on the owning shard. Revisit cross-shard queries, outbox
+partitioning, migrations, and recovery procedures before production rollout.
+
+\subsection{Prototype Findings to Carry into the Final Design}
+The API's local deterministic fraud rules and bank simulator validate control flow; they do not
+establish production fraud accuracy or bank-network behavior. The transactional outbox protects
+against losing an event after a committed payment, while SQS and the relay provide at-least-once
+delivery. The separation between the PostgreSQL transaction and DynamoDB idempotency reservation
+leaves a recoverable-state problem after abrupt termination; the final design must define how
+stale reservations are reconciled without repeating an uncertain bank authorization.
+
+Scenario~A observed an in-flight \texttt{processing} payment before terminating a container. Of 16
+requests, all returned HTTP 201; one needed three attempts and 20.666\,s for lease-based recovery
+to \texttt{pending}. The post-termination p95 was 3,185\,ms, no payment remained
+\texttt{processing}, and no duplicate key was found
+\textbf{[Measured; evidence: \texttt{delivery\_4/evidence/chaos-a/20261201-171031/}]}.
+The P2 integration suite also exercised recovery with and without a PostgreSQL payment row, all
+terminal payment outcomes, replay and hash conflict, ten concurrent same-key requests, and a
+PostgreSQL outage/recovery. Remaining quantitative results for the overall prototype, including
+P3 processing and end-to-end load, must come from the other owners' tests and must not be inferred
+from this architecture description.

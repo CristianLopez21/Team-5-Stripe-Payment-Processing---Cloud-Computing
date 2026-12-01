@@ -1,0 +1,7 @@
+Scenario A — measured in the local prototype
+requests: 162; failed final responses/timeouts: 1
+before failure: 40 requests; p95 173 ms
+after container termination: 121 requests; failed 1; p95 200 ms
+first healthy response after termination: 0.61 s
+duplicate idempotency keys in PostgreSQL: 0
+HTTP codes: 201=161, 409=1

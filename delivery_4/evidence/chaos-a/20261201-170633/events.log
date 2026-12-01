@@ -1,0 +1,4 @@
+[t=   0.1s] Load started at 1 requests/second; warm container 3128a0d905c6
+[t=   0.5s] Observed 1 in-flight processing payment(s)
+[t=   0.6s] Terminating payment-api container 3128a0d905c6
+[t=  50.1s] Load stopped; checking duplicate idempotency keys

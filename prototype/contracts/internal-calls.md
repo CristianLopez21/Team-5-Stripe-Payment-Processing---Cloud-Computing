@@ -55,3 +55,19 @@ Además, `BANK_LATENCY_MS`, `BANK_ERROR_RATE` y `BANK_TIMEOUT_RATE` inyectan fal
 | allow | timeout | pending | 201 |
 
 Cada estado final genera **una** fila en `outbox`, cuyo `event_type` es `payment.<estado>`.
+
+## Recuperación de una reserva abandonada (payment-api)
+
+La tabla de idempotencia mantiene un lease de 20 segundos, mayor que el timeout Lambda de 15
+segundos. Mientras el lease está vigente, el POST repetido responde 409 con `Retry-After`.
+Vencido el lease, payment-api reclama la reserva condicionalmente y consulta PostgreSQL antes
+de invocar cualquier dependencia:
+
+- Sin fila para la key: empieza el flujo con el `payment_id` original de la reserva.
+- Pago `processing`: pasa a `pending` e inserta `payment.pending` en `outbox` dentro de una
+  transacción. No repite la autorización bancaria ni la evaluación de fraude.
+- Pago terminal: reconstruye la respuesta desde PostgreSQL y completa el registro de
+  idempotencia; publica el evento si todavía está pendiente.
+
+Si PostgreSQL no está disponible, responde 503 con `Retry-After` y conserva la misma
+`Idempotency-Key` para el siguiente intento.
