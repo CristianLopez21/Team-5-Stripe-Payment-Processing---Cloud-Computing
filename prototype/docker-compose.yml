@@ -1,0 +1,56 @@
+# Entorno local del prototipo (dueño: P1).
+# Floci emula AWS en :4566. Lambda corre en contenedores que Floci crea en la red t5-net,
+# así que desde dentro de una Lambda los servicios se alcanzan por nombre: floci, postgres, webhook-receiver.
+name: t5
+
+services:
+  floci:
+    image: floci/floci:2.5.0          # versión fijada a propósito; no usar latest
+    container_name: t5-floci
+    ports:
+      - "4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FLOCI_HOSTNAME: floci                       # URLs de SQS como http://floci:4566/...
+      FLOCI_SERVICES_DOCKER_NETWORK: t5-net       # red de los contenedores Lambda
+      FLOCI_DEFAULT_REGION: us-east-1
+      FLOCI_RUN_AS_ROOT: "true"                   # el socket de Docker del host suele ser solo de root/grupo docker
+    networks: [t5-net]
+
+  # PostgreSQL 16: representa DS-02 (pagos + outbox) y DS-04 (ledger) en una sola instancia
+  # (ADR-D4-02). Se usa este contenedor en lugar de Floci RDS para que el Escenario C
+  # pueda detenerlo con `docker stop t5-postgres` de forma determinista.
+  postgres:
+    image: postgres:16.4-alpine
+    container_name: t5-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: t5app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-t5localpass}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U t5app -d payments"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    networks: [t5-net]
+
+  # Receptor de webhooks de prueba: responde 200 y escribe cada petición en su log
+  # (`docker logs t5-webhook-receiver`). Con WEBHOOK_FAIL=1 responde 500 para probar reintentos.
+  webhook-receiver:
+    image: python:3.12-alpine
+    container_name: t5-webhook-receiver
+    environment:
+      WEBHOOK_FAIL: ${WEBHOOK_FAIL:-0}
+    volumes:
+      - ./scripts/webhook_receiver.py:/app/webhook_receiver.py:ro
+    command: ["python", "-u", "/app/webhook_receiver.py"]
+    ports:
+      - "8080:8080"
+    networks: [t5-net]
+
+networks:
+  t5-net:
+    name: t5-net
