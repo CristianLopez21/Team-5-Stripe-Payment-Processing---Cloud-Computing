@@ -1,5 +1,7 @@
 # P1: Infraestructura y plataforma
 
+> **Estado (2026-12-01):** infraestructura terminada y verificada; faltan las secciones 06 y 08 del informe. Detalle, decisiones y verificación en [P1-bitacora.md](P1-bitacora.md).
+
 **Objetivo.** Que cualquiera, desde un clon limpio, levante todo con `./setup.sh` (o `make up deploy`) y lo destruya con `./teardown.sh`. P1 es dueño del entorno, no de la lógica de negocio.
 
 ## Archivos que posees (solo tú los editas)
@@ -18,29 +20,29 @@
 ## Entregables (checklist)
 
 ### Entorno (D1)
-- [ ] `docker-compose.yml`:
-  - [ ] `floci` con imagen `floci/floci:<versión fijada>`, **no** `latest`; anota la versión en el README.
-  - [ ] Puerto `4566` y `/var/run/docker.sock` montado (Lambda y RDS corren como contenedores).
-  - [ ] Red Docker con nombre `t5-net`, para que los contenedores de Lambda alcancen a `floci` y a Postgres. Revisa en la documentación de Floci la variable que fija la red de los contenedores Lambda.
-  - [ ] Volumen de persistencia opcional.
-  - [ ] `postgres:16` como **respaldo** en `t5-net`, con usuario y contraseña de `resources.md`.
-  - [ ] `webhook-receiver`: un contenedor mínimo (por ejemplo `mendhak/http-https-echo` o un `python -m http.server` propio) en `t5-net`, que es el destino de los webhooks de P3.
-- [ ] Prueba de humo: `aws --endpoint-url http://localhost:4566 sqs list-queues`.
+- [x] `docker-compose.yml`:
+  - [x] `floci` con imagen `floci/floci:<versión fijada>`, **no** `latest`; anota la versión en el README.
+  - [x] Puerto `4566` y `/var/run/docker.sock` montado (Lambda y RDS corren como contenedores).
+  - [x] Red Docker con nombre `t5-net`, para que los contenedores de Lambda alcancen a `floci` y a Postgres. Revisa en la documentación de Floci la variable que fija la red de los contenedores Lambda.
+  - [ ] Volumen de persistencia opcional. *Descartado: Floci corre en memoria y `setup.sh` descarta el estado de Terraform obsoleto (bitácora §2).*
+  - [x] `postgres:16` como **respaldo** en `t5-net`, con usuario y contraseña de `resources.md`. *Quedó como BD principal en el emulador (`postgres:16.4-alpine`), ver bitácora D1.*
+  - [x] `webhook-receiver`: un contenedor mínimo (por ejemplo `mendhak/http-https-echo` o un `python -m http.server` propio) en `t5-net`, que es el destino de los webhooks de P3. *Script propio `scripts/webhook_receiver.py`, multihilo, con `WEBHOOK_FAIL=1` (bitácora D6).*
+- [x] Prueba de humo: `aws --endpoint-url http://localhost:4566 sqs list-queues`. *Se hace con `make status` y `make test-infra`, sin AWS CLI (bitácora D3).*
 
 ### Terraform (D1–D3)
-- [ ] `main.tf`: provider `aws` con `skip_credentials_validation`, `skip_requesting_account_id` y bloque `endpoints {}` hacia `http://localhost:4566` **solo si** `var.use_emulator`.
-- [ ] `variables.tf`: `use_emulator` (por defecto `true`), `region`, `db_password` y `lambda_zip_dir`.
-- [ ] `dynamodb.tf`: `t5-idempotency` (TTL en `expires_at`) y `t5-webhook-deliveries`.
-- [ ] `sqs.tf`: las dos colas con su DLQ y `redrive_policy` (`maxReceiveCount = 5`, visibilidad de 60 s).
-- [ ] `rds.tf`: `t5-payments-db` con PostgreSQL 16. Si Floci RDS no es alcanzable desde Lambda, usa el `postgres` del compose y pasa `DB_HOST=postgres`. Documenta la decisión en el README y avisa a P2 y P3 (solo cambia una variable de entorno).
-- [ ] `lambda.tf`: las 6 funciones de `resources.md` con su zip, variables de entorno y timeouts; event source mappings SQS → `ledger-worker` (con `function_response_types = ["ReportBatchItemFailures"]`) y SQS → `webhook-worker`; programación del `outbox-relay` (EventBridge rule si Floci la soporta; si no, `make relay` hace un bucle que invoca cada 60 s).
-- [ ] `apigw.tf`: API REST, recursos `/v1/payments` y `/v1/payments/{payment_id}`, integración `AWS_PROXY` → `t5-payment-api` y stage `dev`.
-- [ ] `iam.tf`: rol por función con mínimo privilegio. En el emulador no se aplica, pero tiene que estar correcto para el Learner Lab (que usa `LabRole`; agrega `var.lab_role_arn` opcional).
-- [ ] `outputs.tf`: URL de la API, URLs de las colas y endpoint de la BD.
+- [x] `main.tf`: provider `aws` con `skip_credentials_validation`, `skip_requesting_account_id` y bloque `endpoints {}` hacia `http://localhost:4566` **solo si** `var.use_emulator`.
+- [x] `variables.tf`: `use_emulator` (por defecto `true`), `region`, `db_password` y `lambda_zip_dir`.
+- [x] `dynamodb.tf`: `t5-idempotency` (TTL en `expires_at`) y `t5-webhook-deliveries`.
+- [x] `sqs.tf`: las dos colas con su DLQ y `redrive_policy` (`maxReceiveCount = 5`, visibilidad de 60 s).
+- [x] `rds.tf`: `t5-payments-db` con PostgreSQL 16. Si Floci RDS no es alcanzable desde Lambda, usa el `postgres` del compose y pasa `DB_HOST=postgres`. Documenta la decisión en el README y avisa a P2 y P3 (solo cambia una variable de entorno). *Se usa el contenedor `postgres`; RDS solo con `use_emulator=false` (bitácora D1).*
+- [x] `lambda.tf`: las 6 funciones de `resources.md` con su zip, variables de entorno y timeouts; event source mappings SQS → `ledger-worker` (con `function_response_types = ["ReportBatchItemFailures"]`) y SQS → `webhook-worker`; programación del `outbox-relay` (EventBridge rule si Floci la soporta; si no, `make relay` hace un bucle que invoca cada 60 s). *Floci la soporta; `ReportBatchItemFailures` también en webhook-worker (bitácora D7).*
+- [x] `apigw.tf`: API REST, recursos `/v1/payments` y `/v1/payments/{payment_id}`, integración `AWS_PROXY` → `t5-payment-api` y stage `dev`.
+- [x] `iam.tf`: rol por función con mínimo privilegio. En el emulador no se aplica, pero tiene que estar correcto para el Learner Lab (que usa `LabRole`; agrega `var.lab_role_arn` opcional).
+- [x] `outputs.tf`: URL de la API, URLs de las colas y endpoint de la BD.
 
 ### Scripts (D2–D3)
-- [ ] `scripts/package_lambdas.sh`: por cada `src/<fn>/`, ejecuta `pip install -r requirements.txt -t build/<fn>`, copia `src/common/` y `src/<fn>/*.py`, y genera `build/<fn>.zip`. Debe ser **genérico**: no conoce la lógica.
-- [ ] `setup.sh`:
+- [x] `scripts/package_lambdas.sh`: por cada `src/<fn>/`, ejecuta `pip install -r requirements.txt -t build/<fn>`, copia `src/common/` y `src/<fn>/*.py`, y genera `build/<fn>.zip`. Debe ser **genérico**: no conoce la lógica.
+- [x] `setup.sh`:
   1. Verifica las dependencias (docker, terraform, aws cli, python3).
   2. `docker compose up -d` y espera a que el endpoint de salud responda.
   3. Empaqueta.
@@ -48,13 +50,13 @@
   5. Aplica `contracts/schema.sql` con `psql` desde un contenedor.
   6. Escribe `.env.generated`.
   7. Imprime "listo" y el comando de demo.
-- [ ] `teardown.sh`: `terraform destroy` y `docker compose down -v`.
-- [ ] `Makefile`: `up`, `deploy`, `redeploy-fn FN=<nombre>` (reempaqueta y actualiza solo una función, para que P2 y P3 iteren rápido), `logs FN=`, `relay`, `demo` (llama a `client/demo.py`), `chaos-a|b|c` y `down`.
-- [ ] `README.md` del prototipo: requisitos, pasos 1-2-3, cómo ver logs, la consola `http://localhost:4566/_floci/ui`, problemas frecuentes y cómo desplegar en el Learner Lab (`use_emulator=false`).
+- [x] `teardown.sh`: `terraform destroy` y `docker compose down -v`.
+- [x] `Makefile`: `up`, `deploy`, `redeploy-fn FN=<nombre>` (reempaqueta y actualiza solo una función, para que P2 y P3 iteren rápido), `logs FN=`, `relay`, `demo` (llama a `client/demo.py`), `chaos-a|b|c` y `down`.
+- [x] `README.md` del prototipo: requisitos, pasos 1-2-3, cómo ver logs, la consola `http://localhost:4566/_floci/ui`, problemas frecuentes y cómo desplegar en el Learner Lab (`use_emulator=false`).
 
 ### Chaos B: caída de AZ (D6)
-- [ ] `chaos/scenario_b.sh`: simula "perder la AZ-a" deteniendo los contenedores que representan esa zona (las Lambdas calientes y el Postgres primario si se modela así). Registra los errores y el tiempo hasta que el sistema vuelve a responder.
-- [ ] Análisis teórico basado en la D3 (que es la parte principal, porque una AZ no se emula en local):
+- [x] `chaos/scenario_b.sh`: simula "perder la AZ-a" deteniendo los contenedores que representan esa zona (las Lambdas calientes y el Postgres primario si se modela así). Registra los errores y el tiempo hasta que el sistema vuelve a responder.
+- [x] Análisis teórico basado en la D3 (que es la parte principal, porque una AZ no se emula en local): *Borrador en `04b-scenario-b.tex`; faltan las cifras [Measured] con el código real de P2/P3.*
   - Health check del ALB cada 10 s (Tabla 5 de la D3) y tiempo para marcar unhealthy.
   - Fargate redistribuye en las AZ que siguen vivas.
   - Aurora Multi-AZ promueve una réplica en menos de 30 s (NFR-06).
