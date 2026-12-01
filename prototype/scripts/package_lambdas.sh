@@ -4,8 +4,8 @@
 # Es genérico: no conoce la lógica de ninguna función. Para cada carpeta src/<fn>/ (excepto common):
 #   1. copia src/<fn>/ (sin tests ni __pycache__),
 #   2. copia src/common/ como paquete `common`,
-#   3. instala src/<fn>/requirements.txt (si tiene líneas útiles) dentro de un contenedor
-#      python:3.12-slim, para que los binarios sean de Linux aunque el host no tenga pip,
+#   3. instala src/<fn>/requirements.txt (si tiene líneas útiles) SIEMPRE dentro de un contenedor
+#      python:3.12-slim linux/amd64, para que los binarios coincidan con el runtime de Lambda,
 #   4. genera un zip determinista (mismas fuentes -> mismo hash -> Terraform no redepliega).
 #
 # Uso: scripts/package_lambdas.sh            # todas
@@ -34,17 +34,21 @@ has_requirements() {
   [[ -f "$1" ]] && grep -qvE '^\s*(#|$)' "$1"
 }
 
+# Siempre en el contenedor: así los binarios son de Linux x86_64 / Python 3.12 (el runtime de Lambda),
+# sin importar la versión de Python o el sistema operativo del host.
 install_requirements() {
   local req="$1" out="$2"
-  if python3 -m pip --version >/dev/null 2>&1; then
-    python3 -m pip install --quiet --no-cache-dir --disable-pip-version-check \
-      --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.12 \
-      -r "$req" -t "$out" 2>/dev/null || python3 -m pip install --quiet --no-cache-dir -r "$req" -t "$out"
-  else
-    docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
-      -v "$req:/req.txt:ro" -v "$out:/out" "$PY_IMAGE" \
-      pip install --quiet --no-cache-dir --disable-pip-version-check -r /req.txt -t /out
-  fi
+  docker run --rm --platform linux/amd64 -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    -v "$req:/req.txt:ro" -v "$out:/out" "$PY_IMAGE" \
+    pip install --quiet --no-cache-dir --disable-pip-version-check -r /req.txt -t /out
+}
+
+# Copia un árbol excluyendo cachés y tests. tar funciona igual en GNU y BSD/macOS (cp --parents no).
+copy_tree() {
+  local from="$1" to="$2"
+  mkdir -p "$to"
+  (cd "$from" && tar -cf - --exclude='__pycache__' --exclude='*.pyc' --exclude='./tests' \
+      --exclude='requirements*.txt' .) | (cd "$to" && tar -xf -)
 }
 
 for fn in "${FUNCS[@]}"; do
@@ -56,17 +60,8 @@ for fn in "${FUNCS[@]}"; do
   rm -rf "$stage" "$BUILD/$fn.zip"
   mkdir -p "$stage"
 
-  # Código de la función (sin tests ni cachés).
-  (cd "$src_dir" && find . -type f \
-      ! -path '*/__pycache__/*' ! -path './tests/*' ! -name '*.pyc' ! -name 'requirements*.txt' \
-      -exec cp --parents {} "$stage/" \;)
-
-  # Paquete compartido.
-  if [[ -d "$SRC/common" ]]; then
-    mkdir -p "$stage/common"
-    (cd "$SRC/common" && find . -type f ! -path '*/__pycache__/*' ! -name '*.pyc' \
-        -exec cp --parents {} "$stage/common/" \;)
-  fi
+  copy_tree "$src_dir" "$stage"                                    # código de la función
+  [[ -d "$SRC/common" ]] && copy_tree "$SRC/common" "$stage/common" # paquete compartido
 
   if has_requirements "$src_dir/requirements.txt"; then
     install_requirements "$src_dir/requirements.txt" "$stage"
