@@ -18,6 +18,10 @@
 #   AZ_INCLUDES_DB=true  false = solo caen las instancias de cómputo (writer en la AZ sana)
 #   EVIDENCE_DIR=../delivery_4/evidence/chaos-b
 set -euo pipefail
+# Números con punto decimal en todo el script: curl siempre lo usa, pero printf de bash y gawk siguen
+# el locale (p. ej. es_CO usa coma) y printf aborta con "número no válido". LC_ALL anularía LC_NUMERIC.
+unset LC_ALL
+export LC_NUMERIC=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
