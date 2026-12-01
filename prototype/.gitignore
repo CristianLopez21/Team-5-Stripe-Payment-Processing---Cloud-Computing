@@ -1,0 +1,15 @@
+# Artefactos de build de las Lambdas
+build/
+# Terraform
+infrastructure/.terraform/
+infrastructure/.terraform.lock.hcl
+infrastructure/*.tfstate
+infrastructure/*.tfstate.*
+infrastructure/*.tfplan
+# Salidas generadas por setup.sh
+.env.generated
+.env
+# Python
+__pycache__/
+*.pyc
+.venv/
