@@ -15,11 +15,10 @@ USE_EMULATOR="${USE_EMULATOR:-true}"
 FLOCI="http://localhost:4566"
 export TF_VAR_use_emulator="$USE_EMULATOR"
 
-# .env opcional (ver .env.example). docker compose también lo lee, así BD y Lambdas usan la misma contraseña.
+# .env opcional (ver .env.example). docker compose y scripts/tf.sh también lo leen,
+# así BD y Lambdas usan la misma contraseña también en `make deploy`.
 if [[ -f .env ]]; then set -a; source .env; set +a; fi
-if [[ "$USE_EMULATOR" == "true" ]]; then
-  export TF_VAR_db_password="${DB_PASSWORD:-t5localpass}"
-else
+if [[ "$USE_EMULATOR" != "true" ]]; then
   : "${TF_VAR_db_password:?en AWS real define TF_VAR_db_password}"
   export DB_PASSWORD="$TF_VAR_db_password"
 fi
