@@ -46,7 +46,7 @@ demo: ## Ejecuta el flujo de punta a punta (client/demo.py de P4)
 	     set -a; source .env.generated; set +a; curl -s "$$API_BASE_URL/v1/payments/pay_smoke"; echo; fi
 
 test-infra: ## Verifica que existan todos los recursos del contrato
-	tests/p1_infra/check_resources.sh
+	python3 tests/p1_infra/check_resources.py
 
 chaos-a: ## Escenario A: falla de una instancia (P2)
 	@test -x chaos/scenario_a.sh && chaos/scenario_a.sh || echo "chaos/scenario_a.sh aún no existe (P2)"
