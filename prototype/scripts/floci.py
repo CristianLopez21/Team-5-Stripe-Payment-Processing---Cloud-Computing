@@ -30,6 +30,22 @@ def queue_url(name: str) -> str:
     return f"{ENDPOINT}/{ACCOUNT}/{name}"
 
 
+class AwsError(Exception):
+    def __init__(self, code, body):
+        super().__init__(f"HTTP {code} {body[:300]}")
+        self.code, self.body = code, body
+
+
+def urlopen(req, timeout=30):
+    """urlopen que convierte 'Floci caído' en un mensaje claro en lugar de un traceback."""
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        raise AwsError(e.code, e.read().decode(errors="replace"))
+    except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+        raise SystemExit(f"✗ no se pudo conectar a {ENDPOINT} ({getattr(e, 'reason', e)}). ¿Corriste ./setup.sh?")
+
+
 def call_json(target: str, body: dict, content_type: str) -> dict:
     req = urllib.request.Request(
         ENDPOINT + "/",
@@ -37,13 +53,8 @@ def call_json(target: str, body: dict, content_type: str) -> dict:
         headers={"Content-Type": content_type, "X-Amz-Target": target},
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        raise SystemExit(f"✗ {target}: HTTP {e.code} {e.read().decode(errors='replace')[:300]}")
-    except urllib.error.URLError as e:
-        raise SystemExit(f"✗ no se pudo conectar a {ENDPOINT} ({e.reason}). ¿Corriste ./setup.sh?")
+    with urlopen(req) as resp:
+        return json.loads(resp.read() or b"{}")
 
 
 def sqs(action: str, body: dict) -> dict:
@@ -65,7 +76,7 @@ def cmd_status(_args):
               f"{a.get('ApproximateNumberOfMessagesDelayed', '?'):>12}{mark}")
 
     req = urllib.request.Request(f"{ENDPOINT}/2015-03-31/functions/")
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urlopen(req) as resp:
         fns = json.loads(resp.read()).get("Functions", [])
     print(f"\n{'función':<22}{'runtime':<12}{'memoria':>8}{'timeout':>9}")
     for f in sorted(fns, key=lambda f: f["FunctionName"]):
@@ -82,7 +93,12 @@ def cmd_logs(args):
     seen = set()
     while True:
         body = {"logGroupName": group, "startTime": start, "limit": 10000}
-        events = logs_api("FilterLogEvents", body).get("events", [])
+        try:
+            events = logs_api("FilterLogEvents", body).get("events", [])
+        except AwsError as e:
+            if "ResourceNotFound" not in e.body:
+                raise
+            events = []  # el log group se crea en la primera invocación de la función
         for e in sorted(events, key=lambda e: (e.get("timestamp", 0), e.get("eventId", ""))):
             key = e.get("eventId") or (e.get("timestamp"), e.get("message"))
             if key in seen:
@@ -105,9 +121,13 @@ def cmd_invoke(args):
     url = f"{ENDPOINT}/2015-03-31/functions/{fn_name(args[0])}/invocations"
     req = urllib.request.Request(url, data=payload, method="POST")
     started = time.time()
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        out = resp.read().decode(errors="replace")
-        err = resp.headers.get("X-Amz-Function-Error")
+    try:
+        with urlopen(req, timeout=120) as resp:
+            out = resp.read().decode(errors="replace")
+            err = resp.headers.get("X-Amz-Function-Error")
+    except AwsError as e:
+        hint = " (¿existe la función? revisa `make status`)" if e.code == 404 else ""
+        raise SystemExit(f"✗ invoke {fn_name(args[0])}: HTTP {e.code} {e.body[:200]}{hint}")
     print(out)
     print(f"({(time.time() - started) * 1000:.0f} ms{', error: ' + err if err else ''})", file=sys.stderr)
 
@@ -126,4 +146,9 @@ if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
         print(__doc__)
         sys.exit(1)
-    COMMANDS[sys.argv[1]](sys.argv[2:])
+    try:
+        COMMANDS[sys.argv[1]](sys.argv[2:])
+    except AwsError as e:
+        raise SystemExit(f"✗ {e}")
+    except KeyboardInterrupt:
+        pass
