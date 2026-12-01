@@ -77,13 +77,14 @@ resource "aws_lambda_permission" "apigw" {
 resource "aws_api_gateway_deployment" "payments" {
   rest_api_id = aws_api_gateway_rest_api.payments.id
 
-  # Redeploy cuando cambien rutas o integraciones.
+  # Redeploy cuando cambien rutas o integraciones. Solo campos estables: hashear los objetos
+  # completos incluye atributos que el refresh rellena y forzaría un redeploy en cada plan.
   triggers = {
     redeploy = sha1(jsonencode([
       aws_api_gateway_resource.payments.id,
       aws_api_gateway_resource.payment_id.id,
-      aws_api_gateway_method.m,
-      aws_api_gateway_integration.m,
+      [for k, m in aws_api_gateway_method.m : [k, m.id, m.http_method, m.authorization]],
+      [for k, i in aws_api_gateway_integration.m : [k, i.id, i.type, i.uri]],
     ]))
   }
 
