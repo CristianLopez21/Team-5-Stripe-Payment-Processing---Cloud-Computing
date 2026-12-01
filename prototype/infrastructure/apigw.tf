@@ -13,6 +13,12 @@ resource "aws_api_gateway_rest_api" "payments" {
   endpoint_configuration {
     types = ["REGIONAL"]
   }
+
+  # Floci consume la etiqueta floci:override-id y no la devuelve; sin esto cada apply
+  # vería un cambio de tags y forzaría un redeploy de la API.
+  lifecycle {
+    ignore_changes = [tags, tags_all]
+  }
 }
 
 resource "aws_api_gateway_resource" "v1" {
