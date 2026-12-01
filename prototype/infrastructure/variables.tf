@@ -51,6 +51,12 @@ variable "db_password" {
   sensitive   = true
 }
 
+variable "db_allowed_cidrs" {
+  description = "Solo AWS real: CIDRs que pueden conectarse al 5432 de RDS (Lambdas fuera de VPC y psql local)."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
 variable "lab_role_arn" {
   description = "ARN de un rol existente para todas las Lambdas (en AWS Academy: el ARN de LabRole, porque el Learner Lab no permite crear roles). Vacío = se crea un rol por función."
   type        = string
