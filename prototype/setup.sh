@@ -15,6 +15,15 @@ USE_EMULATOR="${USE_EMULATOR:-true}"
 FLOCI="http://localhost:4566"
 export TF_VAR_use_emulator="$USE_EMULATOR"
 
+# .env opcional (ver .env.example). docker compose también lo lee, así BD y Lambdas usan la misma contraseña.
+if [[ -f .env ]]; then set -a; source .env; set +a; fi
+if [[ "$USE_EMULATOR" == "true" ]]; then
+  export TF_VAR_db_password="${DB_PASSWORD:-t5localpass}"
+else
+  : "${TF_VAR_db_password:?en AWS real define TF_VAR_db_password}"
+  export DB_PASSWORD="$TF_VAR_db_password"
+fi
+
 step() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 die()  { printf '  \033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
