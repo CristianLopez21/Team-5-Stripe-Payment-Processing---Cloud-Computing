@@ -35,6 +35,12 @@ done
 docker info >/dev/null 2>&1 || die "Docker no está corriendo o tu usuario no tiene permiso (¿grupo docker?)"
 docker compose version >/dev/null 2>&1 || die "falta el plugin 'docker compose' v2"
 if command -v terraform >/dev/null 2>&1; then ok "terraform local"; else ok "terraform vía Docker (hashicorp/terraform)"; fi
+if [[ "$USE_EMULATOR" != "true" ]]; then
+  # Se valida aquí y no después de esperar ~10 min a que se cree RDS.
+  command -v psql >/dev/null 2>&1 || die "falta 'psql' (cliente PostgreSQL): se usa para aplicar el esquema en RDS"
+  [[ -n "${TF_VAR_lab_role_arn:-}" ]] || printf '  \033[33m! TF_VAR_lab_role_arn vacío: Terraform intentará crear roles IAM (el Learner Lab no lo permite)\033[0m\n'
+  ok "psql (modo AWS real)"
+fi
 ok "docker, curl, zip, python3"
 
 # 2. Entorno local ------------------------------------------------------------
@@ -107,7 +113,9 @@ ok ".env.generated"
 # 6. Prueba de humo -----------------------------------------------------------
 step "Prueba de humo: GET /v1/payments/pay_smoke (la primera llamada incluye el cold start)"
 code="$(curl -s -o /tmp/t5-smoke.$$ -w '%{http_code}' --max-time 90 "$API_BASE_URL/v1/payments/pay_smoke" || true)"
-if [[ "$code" =~ ^[2345][0-9][0-9]$ && "$code" != "502" && "$code" != "500" ]]; then
+# 2xx o 4xx = la API y payment-api responden (404 es válido para un pago inexistente).
+# 5xx o 000 = algo falla (Lambda caída, BD caída -> 503, timeout -> 504).
+if [[ "$code" =~ ^[24][0-9][0-9]$ ]]; then
   ok "API respondió HTTP $code: $(head -c 200 /tmp/t5-smoke.$$)"
 else
   printf '  \033[33m! la API respondió HTTP %s; revisa los logs con: make logs FN=payment_api\033[0m\n' "$code"
@@ -115,4 +123,8 @@ fi
 rm -f /tmp/t5-smoke.$$
 
 printf '\n\033[1;32mListo.\033[0m API: %s\n' "$API_BASE_URL"
-echo "Siguiente: make demo   ·   make status   ·   consola web: $FLOCI/_floci/ui"
+if [[ "$USE_EMULATOR" == "true" ]]; then
+  echo "Siguiente: make demo   ·   make status   ·   consola web: $FLOCI/_floci/ui"
+else
+  echo "Siguiente: make demo   ·   consola: AWS Console (us-east-1) del Learner Lab"
+fi
