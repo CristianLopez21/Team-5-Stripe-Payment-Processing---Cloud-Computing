@@ -24,6 +24,9 @@ resource "aws_lambda_event_source_mapping" "ledger_worker" {
   function_name           = aws_lambda_function.fn["ledger_worker"].arn
   batch_size              = 10
   function_response_types = ["ReportBatchItemFailures"]
+
+  # AWS valida al crear el mapping que el rol ya pueda leer la cola.
+  depends_on = [aws_iam_role_policy.fn]
 }
 
 # SQS -> webhook-worker.
@@ -32,4 +35,7 @@ resource "aws_lambda_event_source_mapping" "webhook_worker" {
   function_name           = aws_lambda_function.fn["webhook_worker"].arn
   batch_size              = 10
   function_response_types = ["ReportBatchItemFailures"]
+
+  # AWS valida al crear el mapping que el rol ya pueda leer la cola.
+  depends_on = [aws_iam_role_policy.fn]
 }
