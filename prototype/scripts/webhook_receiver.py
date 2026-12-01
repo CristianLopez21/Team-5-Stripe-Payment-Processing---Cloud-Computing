@@ -7,7 +7,7 @@ Variables:
 import json
 import os
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -43,4 +43,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    # Multihilo: webhook_worker entrega lotes en paralelo y P4 lo usa en pruebas de carga.
+    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
