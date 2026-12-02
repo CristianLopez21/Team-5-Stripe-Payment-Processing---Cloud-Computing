@@ -1,0 +1,13 @@
+{
+  "event_id": "d4c3b2a1-3e4f-5a6b-0c1d-2e3f4a5b6c7d",
+  "event_type": "payment.requires_review",
+  "schema_version": 1,
+  "payment_id": "pay_01JREVIEWHJKMNPQRSTV2",
+  "seller_id": "sel_789",
+  "amount_minor": 600000,
+  "currency": "USD",
+  "status": "requires_review",
+  "failure_reason": null,
+  "occurred_at": "2026-12-01T15:07:30Z",
+  "trace_id": "tr_rev1"
+}

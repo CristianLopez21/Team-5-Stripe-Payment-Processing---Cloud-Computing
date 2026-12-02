@@ -1,0 +1,13 @@
+{
+  "event_id": "6f1c2b0e-7a51-4d1e-9a3b-1b2c3d4e5f60",
+  "event_type": "payment.authorized",
+  "schema_version": 1,
+  "payment_id": "pay_01JABCDEFGHJKMNPQRSTV",
+  "seller_id": "sel_123",
+  "amount_minor": 2500,
+  "currency": "USD",
+  "status": "authorized",
+  "failure_reason": null,
+  "occurred_at": "2026-12-01T15:04:05Z",
+  "trace_id": "tr_8c1d"
+}

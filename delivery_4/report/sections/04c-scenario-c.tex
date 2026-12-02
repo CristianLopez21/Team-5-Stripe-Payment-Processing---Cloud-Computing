@@ -1,19 +1,142 @@
-% OWNER: P3 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
+% OWNER: P3 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Resilience Analysis: Scenario C --- Database Temporarily Unavailable}
 \label{sec:04c-scenario-c}
 
-% Marcar cada cifra como [Measured] (prototipo) o [D3 design / AWS docs] con referencia.
+\textbf{Failure.} The primary relational database becomes unreachable for 2--5 minutes,
+modeling an Aurora Multi-AZ failover, a maintenance window, or a network partition. The local
+experiment runs \texttt{prototype/chaos/scenario\_c.sh}, which stops the \texttt{t5-postgres}
+container (\texttt{DOWN\_S}, default 180\,s) while moderate \texttt{POST /v1/payments} load is
+running, then restarts it and drains the backlog.
+
+\textbf{Requirements in play.} The workload model (Delivery~1, WL-05) adopts a
+99.999\,\% availability target, while NFR-06 states at least 99.99\,\% monthly availability
+(about 4.32 minutes of downtime per 30-day month). This discrepancy is unresolved in the source
+requirements and is flagged for the team; the cost-effectiveness subsection uses the stricter
+99.999\,\% figure. NFR-07 requires \textbf{RPO = 0} for acknowledged financial transactions on a
+single-AZ failure. Every figure below is marked \textbf{[Measured]} (local prototype) or
+\textbf{[D3 design / AWS docs]} (production design or AWS service behavior); no local number is
+treated as an AWS SLA.
 
 \subsection{Detection}
+Each service that touches PostgreSQL opens connections through the shared helper
+\texttt{common/db.py} with a 2\,s connection timeout \textbf{[Measured; prototype configuration]}.
+Detection therefore happens on the first query after the outage begins:
+\begin{itemize}
+  \item \textbf{Synchronous path (\texttt{t5-payment-api}, P2).} A failed connection or a driver
+        error inside the payment transaction raises \texttt{DatabaseUnavailableError}; the API
+        returns HTTP 503 with a \texttt{Retry-After} header within about the 2\,s connection
+        timeout \textbf{[Measured]}.
+  \item \textbf{Outbox relay (\texttt{t5-outbox-relay}, P3).} The scheduled run cannot open its
+        transaction, logs the failure, and exits with an error. The EventBridge schedule retries
+        it one minute later \textbf{[Measured]}.
+  \item \textbf{Ledger worker (\texttt{t5-ledger-worker}, P3).} Each SQS message whose transaction
+        cannot reach PostgreSQL is reported in \texttt{batchItemFailures} and returns to the queue
+        after the 60\,s visibility timeout \textbf{[Measured]}.
+\end{itemize}
+In the Delivery~3 production design, detection is reinforced by the CloudWatch database
+connection and latency alarms and the ECS task health checks of Section~7
+\textbf{[D3 design]}; the exact alarm thresholds and evaluation periods are defined there and are
+not re-measured here.
 
 \subsection{Failover}
+The prototype runs a single PostgreSQL container, so there is no automatic failover: the
+database is simply unavailable until it restarts, which is the deliberately pessimistic case for
+Scenario~C (ADR-D4-02). The observed unavailability window in a representative run was the
+configured \texttt{DOWN\_S} plus the container restart time \textbf{[Measured; see
+\texttt{delivery\_4/evidence/chaos-c/<run-id>/summary.txt}]}.
+
+In production, DS-02 (payments) and DS-04 (ledger) are Aurora PostgreSQL clusters with one writer
+and readers that share the same six-copy, three-AZ storage volume, so a reader is promoted to
+writer \emph{without copying data} \textbf{[D3 design, Section~5.2]}. Published Aurora behavior
+places this automatic failover in the low tens of seconds \textbf{[AWS docs; cite in final
+submission]}, which is consistent with the sub-30\,s failover assumption used in Delivery~3.
+In-flight transactions on the old writer are rolled back: their connections are severed, so any
+uncommitted work is lost and the application sees connection errors, exactly the signal the
+Detection step relies on.
 
 \subsection{Recovery}
+When PostgreSQL returns, recovery is automatic and requires no operator action:
+\begin{itemize}
+  \item \textbf{Reconnection.} \texttt{common/db.py} caches a single connection and validates it
+        with \texttt{SELECT 1} before reuse; a dead connection is discarded and reopened on the
+        next call, so each function reconnects lazily on its next invocation \textbf{[Measured]}.
+  \item \textbf{Backlog drain --- outbox.} Payments that committed just before the outage but
+        whose direct SQS publish failed remain as rows with \texttt{sent\_at IS NULL}. The next
+        relay run claims them with \texttt{FOR UPDATE SKIP LOCKED} and publishes them, so the
+        outbox backlog is drained in order and nothing is lost \textbf{[Measured]}.
+  \item \textbf{Backlog drain --- SQS.} Messages that failed during the outage became visible
+        again after the 60\,s timeout; once the ledger worker can reach PostgreSQL they are
+        consumed, deduplicated on \texttt{event\_id}, and posted \textbf{[Measured]}.
+\end{itemize}
+The run asserts three invariants after recovery and fails otherwise: the queues drain to zero, no
+\texttt{event\_id} appears in more than one journal, and the journal count equals the authorized
+payment count \textbf{[Measured]}. In production, RDS Proxy sits in front of each store
+(Section~5), holds a warm connection pool, queues client connections during the failover, and
+re-points them at the new writer, which avoids a reconnection storm from many Fargate tasks
+\textbf{[D3 design]}.
 
 \subsection{Data Loss (RPO)}
+No acknowledged transaction is lost. A payment and its outbox event are written in one PostgreSQL
+transaction, so either both are durable or neither is. If the outage hits before commit, the
+client receives a 503 and retries with the same \texttt{Idempotency-Key}; the record is created
+once. If it hits after commit, the event is already in the outbox and is published on recovery.
+\textbf{Prototype check [Measured]:} duplicate ledger journals: 0; unsent outbox rows left after
+drain: 0; authorized payments equal their ledger journals.
+
+For production, Aurora acknowledges a write only after four of six copies across three AZs have
+it, so losing one AZ (two copies) loses no acknowledged transaction: \textbf{RPO = 0} for
+committed transactions, satisfying NFR-07 \textbf{[D3 design, Section~5.2]}. DynamoDB (DS-03
+idempotency, DS-09 webhook deliveries) is a regional service replicated across AZs and remained
+available throughout the outage in the prototype \textbf{[Measured]}; its idempotency records are
+reconciled against PostgreSQL on recovery by the synchronous path (Scenario~A).
 
 \subsection{User Impact}
+During the outage the user-facing effect is bounded and explicit, never silent loss:
+\begin{itemize}
+  \item \textbf{Synchronous writes} of \texttt{UC-01} return \texttt{503 Service Unavailable} with
+        a \texttt{Retry-After} header. A client that honors \texttt{Retry-After} and reuses its
+        \texttt{Idempotency-Key} succeeds after the database returns \textbf{[Measured]}.
+  \item \textbf{Already-committed asynchronous work} (ledger posting and webhook delivery) is
+        \emph{queued}, not rejected: outbox rows and SQS messages wait, then process on recovery.
+        No money movement or ledger state is lost or duplicated \textbf{[Measured]}.
+  \item \textbf{DLQ.} With a 60\,s visibility timeout and \texttt{maxReceiveCount = 5}, a message
+        survives roughly five minutes of retries before reaching a DLQ. In a representative
+        3-minute outage the DLQs stayed empty for well-formed events \textbf{[Measured; see the
+        run's \texttt{queue\_depth.csv}]}, so a genuine 2--5 minute outage does not push healthy
+        traffic to the DLQ.
+\end{itemize}
+The retained evidence (\texttt{requests.csv}, \texttt{queue\_depth.csv}, \texttt{events.log},
+\texttt{summary.txt}) records the final HTTP code per request, queue and DLQ depth per sample, and
+the post-recovery invariants.
 
 \subsection{Proposed Architecture Changes}
+\begin{enumerate}
+  \item \textbf{RDS Proxy in front of DS-02 and DS-04 (production).} It pools and multiplexes
+        database connections, so a fleet of Fargate tasks does not open a connection storm against
+        the promoted writer, and it shortens the application-visible failover. It is already in
+        the Delivery~3 design; Scenario~C confirms its value.
+  \item \textbf{Client and worker retries with exponential backoff and jitter}, always reusing the
+        \texttt{Idempotency-Key}, so a failover does not turn into a synchronized retry spike.
+  \item \textbf{Tune the SQS backpressure knobs to the outage envelope.} Keep the 60\,s visibility
+        timeout and \texttt{maxReceiveCount = 5} (about five minutes of retries) so a 5-minute
+        outage does not send good messages to the DLQ; raise \texttt{maxReceiveCount} or lengthen
+        visibility only if the target outage window grows.
+  \item \textbf{Circuit breaker / fail-fast on the synchronous path.} Short connection and
+        statement timeouts (the prototype uses 2\,s) let the API return 503 quickly instead of
+        tying up execution environments on connections that will never open.
+\end{enumerate}
 
 \subsection{Cost-Effectiveness vs. the 99.999\% SLA}
+At 99.999\,\% availability the yearly downtime budget is about 5.26 minutes, so a single 2--5
+minute database event can consume most of a year's budget. Multi-AZ Aurora and RDS Proxy are the
+mitigations that keep this scenario inside the budget: automatic failover in the low tens of
+seconds (versus minutes of full unavailability) turns a budget-breaking outage into a brief,
+recoverable one. Their cost is modest against the Delivery~3 baseline of
+\textbf{\$418{,}921.92/month} \textbf{[D3 cost analysis]}, where the database tier is already the
+dominant line item and Multi-AZ is assumed. RDS Proxy adds a small per-vCPU hourly charge per
+proxy, negligible beside the Aurora instances it protects, and the asynchronous backpressure and
+retry changes are configuration-only and free. Given that the asynchronous path loses no money
+and no state during the outage, and the synchronous path degrades to an explicit, retryable 503,
+these mitigations are cost-effective: they protect the five-nines budget at a cost that is a
+rounding error on the database tier. The final authoritative availability target (99.99\,\% vs.
+99.999\,\%) must still be reconciled by the team before this justification is finalized.
