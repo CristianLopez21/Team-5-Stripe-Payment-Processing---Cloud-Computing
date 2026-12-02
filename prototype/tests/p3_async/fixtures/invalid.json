@@ -1,0 +1,12 @@
+{
+  "event_id": "not-a-uuid",
+  "event_type": "payment.exploded",
+  "schema_version": 2,
+  "payment_id": "xxx_missing_prefix",
+  "seller_id": "",
+  "amount_minor": -5,
+  "currency": "usd",
+  "status": "unknown",
+  "occurred_at": "2026-12-01T15:08:00Z",
+  "trace_id": "tr_bad1"
+}

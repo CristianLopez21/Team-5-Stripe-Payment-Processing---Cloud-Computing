@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Payment API (prototipo UC-01 Make a Payment)
-  version: 0.1.0
+  version: 0.1.1
   description: >
     Contrato público del corte vertical. Implementado por P2 (src/payment_api),
     consumido por P4 (client/). Cualquier cambio sigue la regla de contracts/CHANGELOG.md.
@@ -27,24 +27,32 @@ paths:
             schema: { $ref: '#/components/schemas/CreatePaymentRequest' }
       responses:
         '201':
-          description: Pago creado (estado final o pending)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Payment' }
-        '200':
-          description: Repetición con la misma Idempotency-Key y mismo body; se devuelve la respuesta original
+          description: Pago creado o replay de una respuesta original 201
           headers:
             Idempotent-Replayed: { schema: { type: string, enum: ['true'] } }
+            X-Trace-Id: { schema: { type: string } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
         '400': { $ref: '#/components/responses/Error' }
         '402':
-          description: Pago rechazado por el banco o bloqueado por fraude (el pago queda en estado failed)
+          description: Pago rechazado por el banco o bloqueado por fraude (también se usa para replay)
+          headers:
+            Idempotent-Replayed: { schema: { type: string, enum: ['true'] } }
+            X-Trace-Id: { schema: { type: string } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
-        '409': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Conflicto de key o solicitud activa; en este último caso reintentar tras Retry-After con la misma key.
+          headers:
+            Retry-After:
+              description: Segundos de espera para reintentar una solicitud en progreso; ausente en conflictos de hash.
+              schema: { type: integer, minimum: 1 }
+            X-Trace-Id: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /v1/payments/{payment_id}:
     get:
@@ -58,6 +66,8 @@ paths:
       responses:
         '200':
           description: OK
+          headers:
+            X-Trace-Id: { schema: { type: string } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
@@ -146,6 +156,8 @@ components:
   responses:
     Error:
       description: Error con cuerpo estándar
+      headers:
+        X-Trace-Id: { schema: { type: string } }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -153,6 +165,7 @@ components:
       description: Dependencia caída (p. ej. BD). El cliente debe reintentar con la MISMA Idempotency-Key.
       headers:
         Retry-After: { schema: { type: integer, example: 5 } }
+        X-Trace-Id: { schema: { type: string } }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

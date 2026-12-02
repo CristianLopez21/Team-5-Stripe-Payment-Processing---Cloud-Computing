@@ -1,0 +1,9 @@
+Scenario A — measured in the local prototype
+seller_id: sel_chaos_20261201-170802
+requests: 16; failed final responses/timeouts: 0
+requests retried: 0
+before failure: 0 requests; p95 0 ms
+after container termination: 15 requests; failed 0; p95 3167 ms
+first healthy response after termination: 2.33 s
+duplicate idempotency keys in PostgreSQL: 0
+HTTP codes: 201=16

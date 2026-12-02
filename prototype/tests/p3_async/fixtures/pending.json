@@ -1,0 +1,13 @@
+{
+  "event_id": "c3b2a1f0-2d3e-4f5a-9b0c-1d2e3f4a5b6c",
+  "event_type": "payment.pending",
+  "schema_version": 1,
+  "payment_id": "pay_01JPENDINGJKMNPQRSTV1",
+  "seller_id": "sel_456",
+  "amount_minor": 8000,
+  "currency": "EUR",
+  "status": "pending",
+  "failure_reason": null,
+  "occurred_at": "2026-12-01T15:06:20Z",
+  "trace_id": "tr_pend1"
+}

@@ -1,0 +1,3 @@
+[t=   0.1s] Load started at 0.5 requests/second; warm container 8fe3771fc5de
+[t=   2.7s] Terminating warm payment-api container 8fe3771fc5de
+[t=  36.4s] Load stopped; checking duplicate idempotency keys

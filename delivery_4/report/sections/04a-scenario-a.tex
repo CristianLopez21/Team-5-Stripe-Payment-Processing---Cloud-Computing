@@ -1,19 +1,101 @@
-% OWNER: P2 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
+% OWNER: P2 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Resilience Analysis: Scenario A --- Application Instance Failure}
 \label{sec:04a-scenario-a}
 
-% Marcar cada cifra como [Measured] (prototipo) o [D3 design / AWS docs] con referencia.
+\textbf{Failure.} A warm execution environment for \texttt{t5-payment-api} is terminated while
+payment requests are in flight. The local experiment kills one Floci-managed Lambda container;
+this models a compute-instance failure, not an Availability Zone or database failure.
+
+\textbf{Requirements in play.} Delivery~1 requires high availability and defines both 99.99\,\%
+and 99.999\,\% availability targets in different places. The team must resolve this discrepancy
+before the final report. Measurements below come from
+\texttt{prototype/chaos/scenario\_a.sh} and its retained
+\texttt{summary.txt}. No local measurement is treated as an AWS SLA.
 
 \subsection{Detection}
+The load generator waits until PostgreSQL contains an in-flight \texttt{processing} payment,
+records the payment API containers, then terminates a container while traffic is running. It
+records each request's timestamp, final HTTP status, latency, idempotency key, retry count, and
+returned payment ID. The client retries an in-progress 409 after \texttt{Retry-After}, always
+reusing the same key. Structured Lambda logs confirm whether stale-payment recovery ran.
+
+\textbf{Prototype measurements [Measured]:} 16 requests; zero failed final responses; one request
+needed three attempts and completed in 20.666\,s; p95 after termination was 3,185\,ms; the first
+healthy response after termination arrived after 4.30\,s. No duplicate key or payment left in
+\texttt{processing} was found. Evidence is saved under
+\texttt{delivery\_4/evidence/chaos-a/20261201-171031/}. This run terminated the container before
+any request completed, so it has no pre-failure latency baseline.
 
 \subsection{Failover}
+AWS Lambda owns execution-environment replacement. The application does not select or promote a
+replacement instance: a subsequent invocation is served by a new environment, potentially after a
+cold start [AWS service behavior; source to be cited in the final submission]. An in-flight request
+can fail when its environment is terminated.
+
+In the local experiment, a \texttt{tok\_bank\_timeout} request keeps the synchronous path active
+long enough to observe its \texttt{processing} row before termination. The client retries with the
+same \texttt{Idempotency-Key}. The first healthy response after termination arrived after 4.30\,s
+\textbf{[Measured]}. The interrupted request itself completed after 20.666\,s over three attempts
+because it waited for the 20-second idempotency lease to expire.
 
 \subsection{Recovery}
+The Lambda service starts a replacement environment on demand; no operator action is required.
+Recovery time in the prototype is measured from the container termination to the first terminal
+payment response (HTTP 201 or 402). This includes container startup and application initialization,
+so it is not directly comparable to a production Fargate task replacement time.
+
+In the Delivery~3 production design, the Payment Orchestrator runs on ECS Fargate behind an ALB.
+The ALB health check removes an unhealthy task from routing and ECS replaces it. The health-check
+and task-start timings must be reported as \textbf{[D3 design / AWS documentation]}, not as
+prototype measurements.
 
 \subsection{Data Loss (RPO)}
+The final payment status and its event are written in one PostgreSQL transaction. Once committed,
+both survive termination of the API execution environment. If the client loses the response after
+commit, retrying with the same key replays the saved status and body; the unique idempotency key
+prevents creation of another payment.
+
+The idempotency reservation is in DynamoDB and is not part of the PostgreSQL transaction. A
+20-second lease allows a retry to distinguish an active invocation from an abandoned reservation.
+After expiry, payment-api reconciles PostgreSQL: if the row is still \texttt{processing}, it
+atomically changes it to \texttt{pending} and inserts one outbox event without repeating the bank
+authorization; if no row exists, it safely reuses the reserved payment ID.
+
+\textbf{Prototype check [Measured]:} the interrupted request was recovered as \texttt{pending};
+duplicate PostgreSQL idempotency keys: 0; payments left in \texttt{processing}: 0. The script
+fails if it finds duplicate keys or a stuck processing payment.
 
 \subsection{User Impact}
+Requests not in flight on the terminated environment continue normally. A retry arriving before
+lease expiry receives HTTP 409 and a \texttt{Retry-After} value; after expiry it receives the
+reconciled result. In this run, one request took three attempts and 20.666\,s to return HTTP 201
+with status \texttt{pending}. All 16 requests eventually returned HTTP 201; none ended in a final
+error. The post-termination p95 was 3,185\,ms, with one 20.666\,s recovery outlier. No duplicate
+key or stuck processing payment was found. The CSV, event log, and summary are retained with the
+run evidence.
 
 \subsection{Proposed Architecture Changes}
+\begin{enumerate}
+  \item Use a client SDK retry policy with exponential backoff and jitter for connection errors and
+        retryable 5xx responses. Every retry must reuse the original \texttt{Idempotency-Key}.
+  \item Keep client retries bounded, use exponential backoff and jitter for connection errors and
+        retryable 5xx responses, and honor \texttt{Retry-After} for active idempotency reservations.
+        Every retry must reuse the original \texttt{Idempotency-Key}.
+  \item Submit the proposed lease and recovery contract amendment through the required
+        contracts-only PR and obtain the affected owners' approvals before merging the code.
+  \item Publish alarms for Lambda errors, throttles, duration, and cold starts; propagate the
+        \texttt{trace\_id} through API responses, logs, and payment events.
+  \item For a latency-sensitive production service, evaluate Lambda Provisioned Concurrency against
+        the Fargate design in Delivery~3. Provisioned Concurrency reduces cold-start exposure but
+        adds a continuous compute cost.
+\end{enumerate}
 
-\subsection{Cost-Effectiveness vs. the 99.999\% SLA}
+\subsection{Cost-Effectiveness vs. the Availability Target}
+Replacing a failed Lambda environment is managed by the service and requires no standby instance
+or application-level failover controller. The local failure test also adds no AWS infrastructure
+cost. Provisioned Concurrency and more aggressive client retries are optional mitigations whose
+cost should be compared with the agreed availability target and measured error budget.
+
+The 99.99\,\% and 99.999\,\% targets conflict in the source requirements. Scenario~A is measured,
+but the final cost-effectiveness claim remains pending the team's decision on the authoritative
+availability target.

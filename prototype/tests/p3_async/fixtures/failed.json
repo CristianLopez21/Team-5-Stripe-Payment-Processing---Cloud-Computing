@@ -1,0 +1,13 @@
+{
+  "event_id": "b2a1f0e9-1c2d-4e3f-8a9b-0c1d2e3f4a5b",
+  "event_type": "payment.failed",
+  "schema_version": 1,
+  "payment_id": "pay_01JFAILEDHJKMNPQRSTV0",
+  "seller_id": "sel_123",
+  "amount_minor": 4200,
+  "currency": "USD",
+  "status": "failed",
+  "failure_reason": "card_declined",
+  "occurred_at": "2026-12-01T15:05:10Z",
+  "trace_id": "tr_fail1"
+}

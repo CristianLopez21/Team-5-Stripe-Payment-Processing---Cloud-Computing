@@ -1,5 +1,147 @@
-% OWNER: P3 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
+% OWNER: P3 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Revised Communication Architecture}
 \label{sec:05b-revised-communication}
 
-% TODO
+This section revises the communication design of Deliveries~2 and~3 in light of the prototype.
+The synchronous request path is unchanged (API Gateway to \texttt{t5-payment-api}); the revisions
+concern the asynchronous path that begins once a payment and its event are committed.
+
+\subsection{Synchronous and Asynchronous Patterns Revisited}
+The prototype validates the end-to-end asynchronous flow
+\[
+\texttt{PostgreSQL (payments + outbox)} \rightarrow \texttt{SQS t5-payment-events}
+\rightarrow \texttt{t5-ledger-worker} \rightarrow \texttt{SQS t5-notifications}
+\rightarrow \texttt{t5-webhook-worker}.
+\]
+Three properties that were design assertions in Delivery~2 are now exercised by code and tests:
+
+\begin{itemize}
+  \item \textbf{Transactional outbox with direct publish plus relay.} \texttt{t5-payment-api}
+        writes the payment status and the outbox row in one transaction, then attempts a direct
+        SQS publish and marks \texttt{outbox.sent\_at}. The scheduled \texttt{t5-outbox-relay} is
+        the recovery path: it claims rows still marked unsent
+        (\texttt{sent\_at IS NULL}, older than \texttt{OUTBOX\_MIN\_AGE\_S}) with
+        \texttt{FOR UPDATE SKIP LOCKED}, republishes them, and marks them sent. The event is never
+        lost even if the API crashes between commit and publish.
+  \item \textbf{At-least-once with consumer deduplication.} The relay can publish a duplicate (if
+        it crashes between the publish and the \texttt{sent\_at} update), and SQS itself is
+        at-least-once. The ledger worker therefore inserts into \texttt{processed\_events} with
+        \texttt{(consumer, event\_id)} as the primary key and \texttt{ON CONFLICT DO NOTHING}
+        inside the posting transaction; a duplicate inserts nothing, is acknowledged, and posts no
+        second journal. This turns at-least-once transport into an exactly-once \emph{effect} on
+        the ledger.
+  \item \textbf{Partial batch failure.} Both workers consume batches of ten with
+        \texttt{ReportBatchItemFailures} and return \texttt{batchItemFailures} containing only the
+        messages that failed, so a single poison or transiently failing message does not force the
+        healthy messages in the same batch to be reprocessed.
+\end{itemize}
+
+\subsection{Theoretical Design (D2/D3) versus the Validated Prototype}
+\begin{center}
+\small
+\begin{tabular}{p{3.4cm}p{5.1cm}p{5.6cm}}
+\toprule
+Concern & Delivery~2/3 design & Prototype (Floci) \\
+\midrule
+Event log / transport & Amazon MSK (Kafka) as the central event log, with SQS work queues and
+DLQs downstream & Amazon SQS directly as the transport, each queue with a DLQ
+(\texttt{maxReceiveCount}~5). ADR-D4-03. \\
+Outbox publication & Amazon MSK Connect running Debezium change-data-capture connectors, one per
+Aurora cluster & Scheduled Lambda relay polling the \texttt{outbox} table every minute, plus the
+API's direct publish. ADR-D4-04. \\
+Delivery semantics & At-least-once with consumer idempotency & At-least-once with consumer
+idempotency (\texttt{processed\_events}) --- unchanged in intent, now proven by test. \\
+Consumers & Fargate consumer groups bounded by Kafka partition count & Lambda event-source
+mappings with batch size 10 and partial batch failure reporting. \\
+Ordering & Per-partition ordering in Kafka & No global ordering guarantee from SQS Standard; the
+ledger does not depend on order because dedup and double-entry posting are commutative per event. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Trade-offs Discovered in Implementation}
+\begin{itemize}
+  \item \textbf{Asynchronous propagation latency.} The direct publish makes the common-case
+        latency from commit to ledger posting small (one SQS hop plus the worker). The relay adds
+        a bounded tail: a row only picked up by the relay waits up to the one-minute schedule plus
+        \texttt{OUTBOX\_MIN\_AGE\_S}. Debezium CDC would lower that tail to sub-second but requires
+        MSK Connect and read access to the database transaction log, which the prototype
+        deliberately avoids (ADR-D4-04).
+  \item \textbf{Visibility timeout versus Lambda execution time.} The queues use a 60\,s
+        visibility timeout while the workers have a 10\,s Lambda timeout, so a message is never
+        redelivered while an invocation is still processing it; the gap absorbs cold starts and
+        brief backpressure. Setting visibility below the function timeout would risk duplicate
+        concurrent processing of the same message --- which the ledger would still deduplicate, but
+        at wasted cost.
+  \item \textbf{Preventing double processing.} Two independent mechanisms combine: the
+        \texttt{event\_id} dedup key in \texttt{processed\_events}, and the \texttt{UNIQUE}
+        constraint on \texttt{ledger\_journals.event\_id} backed by the deferred balance-check
+        trigger. Even if dedup logic regressed, the database would reject a second journal for the
+        same event.
+  \item \textbf{DLQ configuration and the outage envelope.} A 60\,s visibility timeout with
+        \texttt{maxReceiveCount = 5} gives a message about five minutes of retries, matching the
+        upper bound of Scenario~C, so a 2--5 minute database outage drains on recovery instead of
+        poisoning the DLQ. Webhook delivery adds an explicit exponential backoff via
+        \texttt{ChangeMessageVisibility} keyed on \texttt{ApproximateReceiveCount}, so a failing
+        seller endpoint is retried with increasing spacing rather than hammered.
+  \item \textbf{Operational recovery.} A dedicated DLQ redrive helper
+        (\texttt{chaos/redrive\_dlq.py}) moves genuinely stuck messages from a DLQ back to its
+        source queue, the portable equivalent of \texttt{aws sqs start-message-move-task}.
+\end{itemize}
+
+\subsection{ADR-D4-03: Amazon MSK to Amazon SQS in the Prototype}
+\textbf{Context.} Delivery~3 selects Amazon MSK (Kafka) as the central event log, with SQS work
+queues downstream. The prototype needs a reproducible local message transport that Floci supports
+and that the team can exercise under failure within AWS Academy limits.
+
+\textbf{Decision.} Use Amazon SQS directly as the transport for the prototype's asynchronous
+path: \texttt{t5-payment-events} feeds the ledger worker and \texttt{t5-notifications} feeds the
+webhook worker, each with a dead-letter queue. Keep MSK as the production event log rather than
+treating this prototype decision as a replacement for Delivery~3.
+
+\textbf{Consequences.} SQS with Lambda event-source mappings gives managed at-least-once delivery,
+per-message visibility, partial batch failure, and DLQs with almost no operational overhead, which
+is ideal for a vertical slice. It drops Kafka's durable, replayable, partition-ordered log and its
+multi-consumer fan-out: SQS is a work queue, not an event log, so a second independent consumer
+would need its own queue or an SNS fan-out. The prototype's single-consumer-per-queue topology
+does not exercise the fan-out that MSK provides in production.
+
+\textbf{Reversion path.} Publish events to MSK topics, run the ledger and notification consumers
+as Fargate consumer groups bounded by partition count (Delivery~3, Section~6.9), and keep the SQS
+work queues only where a point-to-point queue with a DLQ is the better fit (for example webhook
+delivery). The \texttt{event\_id} deduplication and the outbox contract are unchanged, so the
+consumers' idempotency logic ports without modification.
+
+\subsection{ADR-D4-04: Debezium CDC to a Scheduled Outbox Relay in the Prototype}
+\textbf{Context.} Delivery~3 publishes the transactional outbox with Amazon MSK Connect running
+Debezium change-data-capture connectors, one per Aurora cluster, reading the database transaction
+log. The prototype cannot run MSK Connect or Debezium on Floci and must still guarantee that no
+committed event is lost.
+
+\textbf{Decision.} Implement the outbox publication as the API's direct SQS publish plus a
+scheduled \texttt{t5-outbox-relay} Lambda that polls the \texttt{outbox} table every minute for
+rows with \texttt{sent\_at IS NULL} and publishes them, using \texttt{FOR UPDATE SKIP LOCKED} to
+let concurrent runs share the backlog.
+
+\textbf{Consequences.} The relay is simple, portable, and easy to test; combined with the direct
+publish it keeps the common-case latency low while guaranteeing eventual publication of every
+committed row. It introduces a bounded worst-case propagation delay (the one-minute poll plus
+\texttt{OUTBOX\_MIN\_AGE\_S}) and periodic read load on the database, neither of which Debezium
+incurs. Because publication is at-least-once, the relay can emit duplicates on crash, which is why
+consumer deduplication on \texttt{event\_id} is mandatory (ADR-D4-03 and the ledger design).
+
+\textbf{Reversion path.} Replace the scheduled relay with Debezium connectors on MSK Connect as in
+Delivery~3, keeping the same \texttt{outbox} table shape and \texttt{event\_id} semantics so the
+consumers are unaffected. The direct-publish fast path can be retired once CDC provides low-latency
+propagation, or kept as a defense-in-depth optimization.
+
+\subsection{Findings to Carry into the Final Design}
+The prototype confirms that a transactional outbox plus idempotent consumers delivers exactly-once
+\emph{effects} over at-least-once transport, and that SQS visibility timeout, \texttt{maxReceiveCount},
+and DLQ sizing must be chosen against the worst-case outage window (Scenario~C) rather than in
+isolation. The production design keeps MSK and Debezium for their replayable, ordered,
+multi-consumer log; the prototype's SQS-and-relay substitution is a scoped simplification, recorded
+in ADR-D4-03 and ADR-D4-04, that preserves the event contract and the consumers' idempotency logic
+so the production topology can be restored without touching consumer code. Quantitative
+end-to-end propagation and throughput figures come from P4's load tests and the Scenario~C evidence,
+and must not be inferred from this architectural description.

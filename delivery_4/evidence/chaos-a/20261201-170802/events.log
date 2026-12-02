@@ -1,0 +1,5 @@
+[t=   0.1s] Load started at 0.5 requests/second; warm container 8e6e1073b25d
+[t=   0.4s] Observed 1 in-flight processing payment(s)
+[t=   1.1s] Payment API containers at termination: 8e6e1073b25d floci-aws-t5-payment-api-9a68c18a; 79fe8938364c floci-aws-t5-payment-api-968dd0c1
+[t=   1.1s] Terminating payment-api container 8e6e1073b25d
+[t=  33.4s] Load stopped; checking duplicate idempotency keys
