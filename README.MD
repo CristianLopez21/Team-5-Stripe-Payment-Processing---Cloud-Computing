@@ -23,11 +23,7 @@ validated its critical workflow with a working vertical-slice prototype.
 
 [`prototype/`](prototype/) implements **UC-01 Make a Payment** end to end:
 
-```
-Client → API Gateway → λ payment-api → PostgreSQL (payments + outbox) + DynamoDB (idempotency)
-                                     → SQS payment-events → λ ledger-worker → double-entry ledger
-                                     → SQS notifications → λ webhook-worker → signed seller webhook
-```
+![Prototype slice on Floci, drawn with the AWS Architecture Icons](delivery_4/diagrams/prototype_slice.png)
 
 AWS Academy Learner Lab access was not made available to the team, so the prototype runs on the
 [Floci](https://github.com/floci-io/floci) AWS emulator with the same Terraform that targets AWS
