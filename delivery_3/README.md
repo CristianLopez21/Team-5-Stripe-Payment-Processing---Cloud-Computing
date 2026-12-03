@@ -6,6 +6,15 @@ Universidad Distrital Francisco José de Caldas
 Systems Engineering — Cloud Computing  
 November 2026
 
+## Team members
+
+| Name | Student ID |
+|---|---|
+| Juan Diego Grajales Castillo | 20221020128 |
+| Xiomara Salomé Arias Arias | 20222020028 |
+| Cristian Santiago Lopez Cadena | 20222020027 |
+| Arlo Nicolás Ocampo Gallego | 20221020104 |
+
 ## 1. Overview
 
 This delivery presents the cloud architecture and capacity plan for a Stripe-inspired payment processing platform using Amazon Web Services (AWS).

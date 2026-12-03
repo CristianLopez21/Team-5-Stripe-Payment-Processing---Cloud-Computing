@@ -10,6 +10,15 @@ The prototype therefore runs on the Floci AWS emulator; the same Terraform deplo
 `use_emulator=false` (see [`../prototype/README.md`](../prototype/README.md) §7). Every
 measured value in the report is marked as local and is never presented as an AWS benchmark.
 
+## Team members
+
+| Name | Student ID |
+|---|---|
+| Juan Diego Grajales Castillo | 20221020128 |
+| Xiomara Salomé Arias Arias | 20222020028 |
+| Cristian Santiago Lopez Cadena | 20222020027 |
+| Arlo Nicolás Ocampo Gallego | 20221020104 |
+
 ## Contents
 
 | Path | Content |

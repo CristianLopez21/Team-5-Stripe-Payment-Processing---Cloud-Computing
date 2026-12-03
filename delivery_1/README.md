@@ -2,7 +2,16 @@
 
 This directory contains the first delivery for the Stripe (Payment Processing) platform project. 
 
-## Main Document Content (`Delivery_1.pdf`)
+## Team members
+
+| Name | Student ID |
+|---|---|
+| Juan Diego Grajales Castillo | 20221020128 |
+| Xiomara Salomé Arias Arias | 20222020028 |
+| Cristian Santiago Lopez Cadena | 20222020027 |
+| Arlo Nicolás Ocampo Gallego | 20221020104 |
+
+## Main Document Content ([`group5_delivery1.pdf`](group5_delivery1.pdf))
 The core document details the system requirements and boundary architecture, organized into the following sections:
 
 * **System Description:** Defines the business problem, human actors (Administrator, Auditor, Buyer, Seller), and external systems (Banking and Payment Networks, External Notification Providers).

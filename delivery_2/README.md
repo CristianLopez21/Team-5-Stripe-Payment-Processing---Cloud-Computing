@@ -4,9 +4,18 @@ This directory contains the second delivery (**Delivery 2**) of the **Stripe (Pa
 
 ---
 
+## Team members
+
+| Name | Student ID |
+|---|---|
+| Juan Diego Grajales Castillo | 20221020128 |
+| Xiomara Salomé Arias Arias | 20222020028 |
+| Cristian Santiago Lopez Cadena | 20222020027 |
+| Arlo Nicolás Ocampo Gallego | 20221020104 |
+
 ## Main Document Content
 
-The core software architecture document is located here: [📄 groupN5_Delivery2.pdf](./groupN5_Delivery2.pdf). 
+The core software architecture document is located here: [📄 group5_Delivery2.pdf](./group5_Delivery2.pdf). 
 
 It details the internal design of the system, organized into the following key sections:
 
