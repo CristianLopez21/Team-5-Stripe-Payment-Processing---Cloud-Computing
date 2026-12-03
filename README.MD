@@ -47,8 +47,9 @@ make dashboard      # web dashboard on http://127.0.0.1:8090
 diagrams, every functional case with its command and expected output, the failure scenarios and
 their results, and the user guide of the dashboard.
 
-**Presentation.** [`presentation/`](presentation/README.md) holds the final presentation (24 slides,
-four parts, one per team member) with its speaker notes.
+**Presentation.** [`presentation/`](presentation/README.md) holds the final presentation (11 slides
+focused on the architecture and the prototype, four short parts, one per team member) with its
+speaker notes. The step-by-step local demo is in [`docs/en/09-local-demo.md`](docs/en/09-local-demo.md).
 
 Full instructions, the test client, chaos scenarios and troubleshooting are in
 [`prototype/README.md`](prototype/README.md).

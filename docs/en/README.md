@@ -15,6 +15,7 @@ demonstrate and defend the work.
 | 6 | [Dashboard](06-dashboard.md) | Manual of the web interface (`make dashboard`), tab by tab. |
 | 7 | [Demo and defense guide](07-demo-and-defense-guide.md) | 10-minute demo script and frequently asked questions with their answers. |
 | 8 | [Execution and presentation guide](08-execution-and-presentation-guide.md) | Preparing the environment, opening the Floci console and the dashboard, and showing a live payment. |
+| 9 | [Running the demo locally, step by step](09-local-demo.md) | From Docker and `setup.sh` to the demo script, tests, load, failure scenarios, shutdown and troubleshooting. |
 
 ## Quick path
 
