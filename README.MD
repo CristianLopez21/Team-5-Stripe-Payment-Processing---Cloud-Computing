@@ -47,9 +47,12 @@ make dashboard      # web dashboard on http://127.0.0.1:8090
 ./teardown.sh       # removes everything
 ```
 
-**Documentation (Spanish).** [`docs/`](docs/README.md) explains the whole project with architecture
+**Documentation.** [`docs/en/`](docs/en/README.md) explains the whole project with architecture
 diagrams, every functional case with its command and expected output, the failure scenarios and
 their results, and the user guide of the dashboard.
+
+**Presentation.** [`presentation/`](presentation/README.md) holds the final presentation (24 slides,
+four parts, one per team member) with its speaker notes.
 
 Full instructions, the test client, chaos scenarios and troubleshooting are in
 [`prototype/README.md`](prototype/README.md).
@@ -59,8 +62,10 @@ Full instructions, the test client, chaos scenarios and troubleshooting are in
 | Path | Content |
 |---|---|
 | `delivery_1/` … `delivery_3/` | Reports and diagrams of Deliveries 1–3 |
-| `delivery_4/` | Final report (`group5_delivery4.pdf` and LaTeX source), evidence, work plan |
+| `delivery_4/` | Final report (`group5_delivery4.pdf` and LaTeX source), evidence, internal work plan |
 | `prototype/` | Terraform, Lambda source, contracts, test client, chaos scenarios, tests, dashboard |
-| `docs/` | Project documentation in Spanish: architecture, how to run, cases, results, dashboard, defense guide |
+| `docs/en/` | Project documentation: architecture, how to run, cases, results, dashboard, demo and presentation guides |
+| `docs/es/` | Internal team copy of the documentation, in Spanish |
+| `presentation/` | Final presentation with speaker notes |
 
 The final state of the project is tagged `v1.0-final`.

@@ -81,8 +81,8 @@ make dashboard        # http://127.0.0.1:8090
 It shows the live architecture with queue and table counters, creates payments with every magic token,
 runs the 14 contract cases, traces a payment through PostgreSQL, the outbox, the ledger, the webhook
 delivery and the Lambda logs, and starts the demo, the unit tests, chaos A/B/C and load tests from the
-browser. It also charts every CSV under `delivery_4/evidence/`. The user guide (Spanish) is
-[`../docs/06-dashboard.md`](../docs/06-dashboard.md).
+browser. It also charts every CSV under `delivery_4/evidence/`. The user guide is
+[`../docs/en/06-dashboard.md`](../docs/en/06-dashboard.md).
 
 ## 3. Day-to-day commands
 
