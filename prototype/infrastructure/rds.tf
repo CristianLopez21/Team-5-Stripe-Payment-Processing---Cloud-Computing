@@ -19,8 +19,7 @@ resource "aws_security_group" "db" {
   count = var.use_emulator ? 0 : 1
 
   name        = "t5-payments-db-sg"
-  # Kept in Spanish on purpose: changing a security group description forces replacement.
-  description = "PostgreSQL del prototipo t5"
+  description = "PostgreSQL for the t5 prototype"
   vpc_id      = data.aws_vpc.default[0].id
 
   ingress {
