@@ -16,7 +16,7 @@ Los tres escenarios comprueban los mismos invariantes financieros:
 | Nada confirmado se pierde (RPO = 0) | Outbox sin filas pendientes y DLQ vacías al final. |
 | Ledger cuadrado | Σ débitos − Σ créditos = 0. |
 
-El dashboard los muestra en vivo en **Resumen → Invariantes**.
+El dashboard los muestra en vivo en la pestaña **Overview**, tarjeta **Invariants**.
 
 ## 5.2 Escenario A · Falla una instancia del servicio
 
@@ -30,7 +30,7 @@ make chaos-a                               # PRE_S=10 POST_S=30 RATE=4 por defec
 PRE_S=10 POST_S=30 RATE=4 chaos/scenario_a.sh
 ```
 
-O dashboard → **Ejecutar** → *Escenario A*. El script genera carga con `tok_bank_timeout` (cada
+O dashboard → pestaña **Run** → *Scenario A · instance failure*. El script genera carga con `tok_bank_timeout` (cada
 pago tarda ~3 s, así que siempre hay pagos en vuelo), mata el contenedor con `docker kill`, el
 cliente reintenta con la misma key y al final cuenta keys duplicadas y pagos en `processing`.
 Salida en `delivery_4/evidence/chaos-a/<fecha>/` (`requests.csv`, `events.log`, `summary.txt`).
@@ -46,7 +46,7 @@ Salida en `delivery_4/evidence/chaos-a/<fecha>/` (`requests.csv`, `events.log`, 
 | p95 después de la falla | 3,185 ms (incluye un arranque en frío) |
 | Keys duplicadas / pagos en `processing` | 0 / 0 |
 
-![Escenario A](img/10-evidencia-a.png)
+![Escenario A](../img/10-evidence-a.png)
 
 **Qué enseñó.** La primera versión no tenía lease en la key: si la instancia moría, la key quedaba
 `in_progress` para siempre y el cliente recibía 409 indefinidamente. Se agregó el lease de 20 s y
@@ -83,7 +83,7 @@ sana** (el pago no existe, pero el servicio respondió). Salida en `delivery_4/e
 | p95 tras la recuperación | 56 ms, 0 fallas |
 | Consumo del presupuesto de error | **134 %** del mensual a 99.999 % · **13.4 %** a 99.99 % |
 
-![Escenario B](img/09-evidencia-b-sonda.png)
+![Escenario B](../img/09-evidence-b-probe.png)
 
 **Limitación.** Localmente no hay ALB, ARC ni Aurora: el escenario modela la *consecuencia* de
 perder la AZ, no el mecanismo. El p95 de la línea base (9,495 ms) está contaminado por tres sondas
@@ -123,9 +123,9 @@ asientos duplicados y que hay exactamente un asiento por pago autorizado.
 | Consumo del presupuesto de error | **768.5 %** a 99.999 % · **76.9 %** a 99.99 % |
 | Veredicto del script | `INVARIANTS: PASS` |
 
-![Escenario C: profundidad de colas](img/08-evidencia-c-colas.png)
+![Escenario C: profundidad de colas](../img/08-evidence-c-queues.png)
 
-**Cómo leer la gráfica.** Durante la caída (banda gris) la API responde **503 con `Retry-After`**
+**Cómo leer la gráfica.** Durante la caída (banda gris *database down*) la API responde **503 con `Retry-After`**
 en lugar de aceptar pagos que no puede guardar: no se pierde nada confirmado. Los eventos que ya
 estaban confirmados esperan en SQS. Al volver la BD, los clientes reintentan, la cola sube a 297 y
 se vacía en ~100 s sin tocar las DLQ (la visibilidad de 60 s × 5 recepciones da ~5 min de
@@ -140,7 +140,7 @@ objetivo) y es justo donde el prototipo perdía tiempo: reconectar tras la vuelt
 client/.venv/bin/python client/loadtest.py --rps 10 --duration 30 --concurrency 16 --retry --output /tmp/c.csv
 ```
 
-O dashboard → **Ejecutar** → *Prueba de carga* (el CSV queda en `prototype/build/dashboard/` y se
+O dashboard → pestaña **Run** → *Load test* (el CSV queda en `prototype/build/dashboard/` y se
 grafica solo).
 
 **Resultados [medidos], con el entorno caliente:**
@@ -153,7 +153,7 @@ grafica solo).
 | 20 req/s | 3 corridas | — | — | 9.9–12.1 s | — |
 | 40 req/s | 2 corridas | 41 % y 98 % | — | — | — |
 
-![Prueba de carga desde el dashboard](img/07-ejecutar-carga.png)
+![Prueba de carga desde el dashboard](../img/07-run-load-test.png)
 
 **Interpretación.** Hasta 10 req/s la latencia se mantiene en ~200 ms. A 20-40 req/s una sola
 máquina corre Floci, todos los contenedores Lambda y PostgreSQL a la vez y se satura; a 40 req/s

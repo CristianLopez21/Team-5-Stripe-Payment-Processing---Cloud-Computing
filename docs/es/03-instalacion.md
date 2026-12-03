@@ -119,7 +119,7 @@ P2_INTEGRATION=1 python3 -m unittest discover -s tests/p2_sync -v   # integraci�
 | Una Lambda no llega a `postgres` | `docker inspect <contenedor> --format '{{json .NetworkSettings.Networks}}'` debe mostrar `t5-net`. |
 | `Runtime.ImportModuleError` | Falta el módulo en `src/<fn>/requirements.txt` o el archivo no es `src/<fn>/handler.py`. |
 | La prueba de carga del dashboard falla con `No module named httpx` | Crea `client/.venv` (sección 3.4). |
-| El dashboard muestra "dashboard sin conexión" | El servidor (`make dashboard`) no está corriendo. |
+| El dashboard muestra «dashboard offline» | El servidor (`make dashboard`) no está corriendo. |
 | Píldoras en rojo en el dashboard | El entorno está abajo: `./setup.sh`. |
 
 ## 3.8 Modo AWS (no probado)

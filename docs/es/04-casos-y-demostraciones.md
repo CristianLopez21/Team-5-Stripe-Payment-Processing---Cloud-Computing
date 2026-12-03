@@ -32,11 +32,11 @@ Los **tokens mágicos** de la tarjeta y los **montos** controlan el resultado:
 | `tok_review` o monto ≥ 500 000 | fraude | 201 `requires_review` |
 | monto ≥ 1 000 000 | fraude | 402 `fraud_blocked` |
 
-> **Tres formas de correr los casos.** (1) Dashboard → pestaña **Casos** → *Ejecutar todos*
+> **Tres formas de correr los casos.** (1) Dashboard → pestaña **Cases** → botón «Run all»
 > (14 casos con verificación automática); (2) `python3 client/scenarios.py` (8 casos con
 > aserciones); (3) uno por uno con `curl`, como se muestra abajo.
 
-![Casos en el dashboard](img/03-casos.png)
+![Casos en el dashboard](../img/03-cases.png)
 
 ---
 
@@ -75,11 +75,11 @@ Debes ver: el pago en `authorized`; un evento `payment.authorized` publicado; do
 ledger (`buyer_funds_receivable` **D** 2500 y `seller_payable:sel_123` **C** 2500); y la línea
 del receptor con la cabecera `Stripe-Signature: t=…,v1=…`.
 
-En el dashboard: **Pagos y trazas** → clic en el pago. La traza muestra los cinco pasos con sus
+En el dashboard: pestaña **Payments & traces** → clic en el pago. La traza muestra los cinco pasos con sus
 tiempos (en el ejemplo, el evento se publicó 22 ms después del commit y el asiento quedó 892 ms
 después de crear el pago).
 
-![Traza de un pago](img/04-traza.png)
+![Traza de un pago](../img/04-trace.png)
 
 `make demo` (o `python3 client/demo.py`) hace exactamente este recorrido y lo imprime paso a paso:
 POST → GET → fila del outbox → `ledger_journals` → logs del ledger-worker → entrega en DynamoDB.
@@ -100,10 +100,10 @@ Idempotent-Replayed: true
 ```
 
 **Comprobar:** `SELECT count(*) FROM payments WHERE idempotency_key LIKE 'sel_123#<K>'` devuelve 1.
-En el dashboard, en **Crear pago**, el botón *Reenviar igual (replay)* reenvía la última petición
+En el dashboard, en la pestaña **Create payment**, el botón «Resend same (replay)» reenvía la última petición
 con la misma key; el historial la marca con ↺.
 
-![Crear pago con replay](img/02-crear-pago.png)
+![Crear pago con replay](../img/02-create-payment.png)
 
 ## Caso 3 · Misma key con otro cuerpo
 
@@ -236,7 +236,7 @@ verlo a mano:
 ```bash
 # filas pendientes (normalmente 0)
 docker exec t5-postgres psql -U t5app -d payments -c "SELECT count(*) FROM outbox WHERE sent_at IS NULL"
-make invoke FN=outbox_relay          # o dashboard → Colas y webhooks → Invocar outbox relay
+make invoke FN=outbox_relay          # o dashboard → Queues & webhooks → Invoke outbox relay
 ```
 
 El escenario C lo demuestra a gran escala: los pagos confirmados justo antes de la caída de la BD
@@ -257,7 +257,7 @@ docker exec t5-postgres psql -U t5app -d payments -c "
      GROUP BY j.payment_id HAVING count(*) > 1) d"
 ```
 
-En el dashboard este valor aparece en **Resumen → Invariantes**.
+En el dashboard este valor aparece en **Overview → Invariants**.
 
 ### C · El ledger siempre cuadra
 
@@ -271,7 +271,7 @@ docker exec t5-postgres psql -U t5app -d payments -c "
 
 Siempre debe dar 0. Pestaña **Ledger** del dashboard:
 
-![Ledger](img/05-ledger.png)
+![Ledger](../img/05-ledger.png)
 
 ### D · Firma de los webhooks
 
@@ -295,7 +295,7 @@ pagar "$BASE" $(uuidgen)
 ```
 
 A los pocos segundos la entrega queda en `retrying` con 1 intento y HTTP 500, y el mensaje sigue
-en vuelo en `t5-notifications` (dashboard → **Colas y webhooks**). Si el vendedor vuelve antes del
+en vuelo en `t5-notifications` (dashboard → **Queues & webhooks**). Si el vendedor vuelve antes del
 quinto intento, la siguiente recepción lo entrega:
 
 ```bash
@@ -342,6 +342,6 @@ docker exec t5-postgres psql -U t5app -d payments -c \
 | `python3 -m unittest discover -s tests/p3_async -v` | relay, ledger, dedup, firma, backoff | OK |
 | `client/.venv/bin/python -m unittest discover -s tests/p4_client -t . -v` | cliente, mock y percentiles | OK |
 
-Todas se pueden lanzar desde el dashboard (pestaña **Ejecutar**).
+Todas se pueden lanzar desde el dashboard (pestaña **Run**).
 
 Siguiente: [Resiliencia y resultados](05-resiliencia-y-resultados.md).

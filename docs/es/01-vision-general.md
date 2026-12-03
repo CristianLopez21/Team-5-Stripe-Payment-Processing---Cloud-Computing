@@ -11,6 +11,11 @@ consistencia y recuperación ante fallas**.
 
 Curso: Cloud Computing, Universidad Distrital Francisco José de Caldas (2026-III).
 
+## Equipo
+
+Los cuatro integrantes trabajaron en todas las entregas (D1, D2, D3 y D4). La columna de la derecha
+indica solo la división del trabajo en la entrega 4.
+
 | Integrante | Código | Rol en la entrega 4 |
 |---|---|---|
 | Juan Diego Grajales Castillo | 20221020128 | P1 · infraestructura (Floci, Terraform, escenario B) |

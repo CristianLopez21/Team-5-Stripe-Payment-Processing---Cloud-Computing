@@ -1,20 +1,24 @@
-# Guía de ejecución y exposición
+# 8. Guía de ejecución y exposición
 
 ## Qué interfaz tiene el prototipo
 
-El prototipo no incluye una interfaz web de pago para usuarios finales. La interfaz
-visual disponible es la consola del emulador Floci, que permite inspeccionar los
-recursos locales. El cliente de pagos es una demostración de terminal que llama a la
-API y comprueba el procesamiento asíncrono.
+El prototipo no incluye una interfaz web de pago para usuarios finales. Tiene dos
+interfaces visuales: el **dashboard web local** del proyecto, que muestra la arquitectura
+con contadores en vivo, crea pagos, corre los casos del contrato, sigue la traza de cada
+pago y grafica la evidencia (guía completa en [6. Dashboard](06-dashboard.md)), y la
+consola del emulador Floci, que permite inspeccionar los recursos locales. El cliente de
+pagos de P4 es además una demostración de terminal que llama a la API y comprueba el
+procesamiento asíncrono.
 
 | Interfaz | Para qué sirve | Dirección |
 |---|---|---|
+| Dashboard del prototipo | Ver la arquitectura en vivo, crear pagos, correr los casos, seguir trazas, revisar ledger y colas, graficar la evidencia | `make dashboard` en `prototype/` → <http://127.0.0.1:8090> |
 | Consola Floci | Inspeccionar API Gateway, funciones, colas y tablas locales | <http://localhost:4566/_floci/ui> |
 | API de pagos | Crear y consultar pagos del prototipo | La URL se obtiene de `prototype/.env.generated` |
 | Demo P4 | Ejecutar una petición y mostrar outbox, ledger, logs y webhook | Terminal: `make demo` |
 
-La consola de Floci no es una consola de AWS ni una interfaz de comercio. Todas las
-mediciones tomadas aquí son locales; no se deben presentar como resultados de AWS.
+Ni el dashboard ni la consola de Floci son una consola de AWS o una interfaz de comercio.
+Todas las mediciones tomadas aquí son locales; no se deben presentar como resultados de AWS.
 
 ## Preparación segura
 
@@ -51,7 +55,18 @@ make test-infra
 `make test-infra` valida los recursos existentes; no los crea. Si Floci no está iniciado,
 la verificación fallará porque no podrá consultar los recursos.
 
-## Abrir la consola y mostrar un pago
+## Abrir el dashboard y la consola y mostrar un pago
+
+Desde `prototype/`, en una terminal aparte, arranca el dashboard y déjalo corriendo:
+
+```bash
+make dashboard        # → http://127.0.0.1:8090
+```
+
+Abre <http://127.0.0.1:8090>; las cuatro píldoras de la barra superior deben estar en verde.
+Desde ahí se puede hacer toda la demo visual: pestaña **Create payment** → **Send payment** →
+**View full trace →**, y pestaña **Cases** → **Run all**. Los pasos siguientes muestran el mismo
+flujo con la consola de Floci y la terminal.
 
 1. Abre <http://localhost:4566/_floci/ui> en el navegador. Usa la consola para mostrar
    los recursos locales; no afirmes que es la consola de AWS.
@@ -131,12 +146,15 @@ contenedores ajenos al proyecto.
 2. **Arquitectura.** Sigue el diagrama vertical del informe: cliente, API, servicio de
    pagos, idempotencia, fraud scoring/banco simulado y ruta asíncrona de outbox, ledger y
    webhook.
-3. **Demo en vivo.** Enseña la consola Floci, ejecuta `make demo` y relaciona la respuesta
-   de la API con las filas de outbox/ledger y la entrega del webhook.
-4. **Comportamiento del contrato.** Si hay tiempo, ejecuta `client/scenarios.py` y explica
-   replay idempotente, conflicto, rechazo, revisión, bloqueo, timeout y solicitud inválida.
+3. **Demo en vivo.** En el dashboard, muestra la pestaña **Overview** (arquitectura en vivo),
+   crea un pago en **Create payment** y abre su traza con **View full trace →** para relacionar
+   la respuesta de la API con las filas de outbox/ledger y la entrega del webhook. Como
+   alternativa o complemento, enseña la consola Floci y ejecuta `make demo`.
+4. **Comportamiento del contrato.** Si hay tiempo, pulsa **Run all** en la pestaña **Cases**
+   (14 casos) o ejecuta `client/scenarios.py`, y explica replay idempotente, conflicto, rechazo, revisión, bloqueo, timeout y solicitud inválida.
 5. **Resiliencia y evidencia.** Resume escenarios A/B/C con las cifras y fuentes del
-   informe. Identifica cada dato como `[Measured, local]` o `[D3 design]`; no mezcles esas
+   informe; la pestaña **Evidence** del dashboard grafica las corridas ya registradas en
+   `delivery_4/evidence/`. Identifica cada dato como `[Measured, local]` o `[D3 design]`; no mezcles esas
    categorías.
 6. **Limitaciones y cierre.** Indica que no hubo cuenta AWS/AWS Academy y que el profesor
    aprobó Floci según lo informado por el equipo, pero no hay constancia archivada. El
@@ -150,14 +168,14 @@ contenedores ajenos al proyecto.
 
 ### Antes de presentar
 
-- Abre la consola Floci antes de compartir pantalla y deja lista una terminal en
-  `prototype/`.
+- Arranca `make dashboard` y abre <http://127.0.0.1:8090> y la consola Floci antes de
+  compartir pantalla; deja lista una terminal en `prototype/`.
 - Comprueba `make status`, la disponibilidad de `aws` CLI y que `.env.generated` exista.
 - Haz una prueba previa de `make demo` con tiempo suficiente para el cold start. No
   muestres secretos, variables sensibles ni terminales con credenciales personales.
 - Ten a mano el PDF y los archivos citados en `delivery_4/evidence/`; presenta primero
   resultados ya registrados y usa la demo en vivo como ilustración.
-- No ejecutes `make chaos`, `make chaos-a/b/c` ni `client/loadtest.py` durante la
-  exposición sin autorización explícita y una ventana de prueba controlada.
+- No ejecutes `make chaos`, `make chaos-a/b/c` ni `client/loadtest.py` (ni sus tarjetas
+  equivalentes en la pestaña **Run** del dashboard) durante la exposición sin autorización explícita y una ventana de prueba controlada.
 - Reserva el cierre para separar con claridad lo demostrado localmente de lo que queda
   pendiente de validar en AWS.

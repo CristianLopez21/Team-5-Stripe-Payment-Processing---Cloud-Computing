@@ -91,7 +91,7 @@ flowchart TB
     ECS --> NGW
 ```
 
-El diagrama oficial de D3 está en [`delivery_3/diagrams/aws_architecture.png`](../delivery_3/diagrams/aws_architecture.png).
+El diagrama oficial de D3 está en [`delivery_3/diagrams/aws_architecture.png`](../../delivery_3/diagrams/aws_architecture.png).
 
 ## 2.3 Del diseño de D3 al prototipo
 
@@ -159,7 +159,7 @@ flowchart LR
 | Base de datos | contenedor `t5-postgres` | DS-02 (pagos + outbox) y DS-04 (ledger) en una instancia |
 | Programación | regla EventBridge | invoca el relay cada minuto |
 
-Los nombres exactos están en [`prototype/contracts/resources.md`](../prototype/contracts/resources.md).
+Los nombres exactos están en [`prototype/contracts/resources.md`](../../prototype/contracts/resources.md).
 
 ## 2.5 Secuencia de un pago (camino síncrono)
 
@@ -313,8 +313,8 @@ erDiagram
     }
 ```
 
-Esquema completo: [`prototype/contracts/schema.sql`](../prototype/contracts/schema.sql). Las
-tablas DynamoDB están en [`contracts/dynamodb-tables.md`](../prototype/contracts/dynamodb-tables.md).
+Esquema completo: [`prototype/contracts/schema.sql`](../../prototype/contracts/schema.sql). Las
+tablas DynamoDB están en [`contracts/dynamodb-tables.md`](../../prototype/contracts/dynamodb-tables.md).
 
 ## 2.9 Estados de un pago
 

@@ -10,25 +10,36 @@ make demo                            # calienta las Lambdas (evita el arranque e
 make dashboard                       # deja abierto http://127.0.0.1:8090
 ```
 
-Abre dos pestañas del navegador con el dashboard: una en **Resumen** (para mostrar las colas en
+Abre dos pestañas del navegador con el dashboard: una en **Overview** (para mostrar las colas en
 vivo) y otra para trabajar.
 
-## 7.2 Guion de demo de 10 minutos
+## 7.2 Equipo
+
+Los cuatro integrantes trabajaron en todas las entregas; cada uno lideró un frente del prototipo:
+
+| Integrante | Código | Frente |
+|---|---|---|
+| Juan Diego Grajales Castillo | 20221020128 | P1 · infraestructura e IaC |
+| Xiomara Salomé Arias Arias | 20222020028 | P2 · camino síncrono |
+| Cristian Santiago Lopez Cadena | 20222020027 | P3 · camino asíncrono |
+| Arlo Nicolás Ocampo Gallego | 20221020104 | P4 · cliente, pruebas y evidencia |
+
+## 7.3 Guion de demo de 10 minutos
 
 | Min | Qué mostrar | Dónde | Mensaje clave |
 |---|---|---|---|
-| 0-1 | Arquitectura en vivo | Resumen | "Esto es UC-01 completo: API, 6 Lambdas, PostgreSQL, DynamoDB, 4 colas. Desplegado con el mismo Terraform que apunta a AWS." |
-| 1-3 | Un pago aprobado y su traza | Crear pago → *Ver traza* | "El pago y su evento se guardan en la misma transacción (outbox). En menos de un segundo está en el ledger con débito y crédito, y el vendedor recibió un webhook firmado." |
-| 3-4 | Replay y conflicto | Crear pago → *Reenviar igual*; cambiar el monto y reenviar | "Reintentar nunca cobra dos veces: misma respuesta y `Idempotent-Replayed`. Reusar la key para otra cosa da 409." |
-| 4-5 | Los 14 casos | Casos → *Ejecutar todos* | "Cada regla del contrato, verificada contra la API real: rechazos, fraude, timeout del banco, validación." |
-| 5-8 | Escenario A en vivo | Ejecutar → Escenario A; mientras corre, Resumen en la otra pestaña | "Matamos la instancia con pagos en vuelo. El cliente reintenta con la misma key: 0 duplicados, 0 atascados." |
-| 8-9 | Escenario C (evidencia ya grabada) | Evidencia → `chaos-c/…/queue_depth.csv` | "3 minutos sin base de datos: la API responde 503 en vez de perder pagos; al volver, la cola sube a 297 y se vacía sola. 825 pagos, 825 asientos." |
+| 0-1 | Arquitectura en vivo | Overview → *Live architecture* | "Esto es UC-01 completo: API, 6 Lambdas, PostgreSQL, DynamoDB, 4 colas. Desplegado con el mismo Terraform que apunta a AWS." |
+| 1-3 | Un pago aprobado y su traza | Create payment → *Send payment* → *View full trace* | "El pago y su evento se guardan en la misma transacción (outbox). En menos de un segundo está en el ledger con débito y crédito, y el vendedor recibió un webhook firmado." |
+| 3-4 | Replay y conflicto | Create payment → *Resend same (replay)*; cambiar el monto y reenviar | "Reintentar nunca cobra dos veces: misma respuesta y `Idempotent-Replayed`. Reusar la key para otra cosa da 409." |
+| 4-5 | Los 14 casos | Cases → *Run all* | "Cada regla del contrato, verificada contra la API real: rechazos, fraude, timeout del banco, validación." |
+| 5-8 | Escenario A en vivo | Run → *Scenario A · instance failure* → *Run*; mientras corre, Overview en la otra pestaña | "Matamos la instancia con pagos en vuelo. El cliente reintenta con la misma key: 0 duplicados, 0 atascados." |
+| 8-9 | Escenario C (evidencia ya grabada) | Evidence → `chaos-c/…/queue_depth.csv` | "3 minutos sin base de datos: la API responde 503 en vez de perder pagos; al volver, la cola sube a 297 y se vacía sola. 825 pagos, 825 asientos." |
 | 9-10 | Presupuesto de error y costo | [Resiliencia §5.7-5.8](05-resiliencia-y-resultados.md#57-presupuesto-de-error-del-sla) | "Una caída de AZ o BD excede el presupuesto de 99.999 % pero cabe en 99.99 %. La resiliencia es ~48 % del costo y cada pieza se justifica." |
 
 El escenario C dura ~6 minutos, por eso se muestra desde la evidencia. Si hay tiempo, lanzarlo al
 principio de la presentación y volver a él al final.
 
-## 7.3 Preguntas frecuentes
+## 7.4 Preguntas frecuentes
 
 **¿Por qué no está en AWS?**
 El curso no habilitó AWS Academy para el equipo. Usamos Floci, un emulador de AWS de código
@@ -95,13 +106,13 @@ cuesta es FIS: USD 18 al mes.
 La segunda réplica de Aurora por cluster: ahorra USD 88,124.87 al mes y una réplica sigue
 haciendo failover en menos de 30 s.
 
-## 7.4 Lista de comprobación final
+## 7.5 Lista de comprobación final
 
 - [ ] `./setup.sh` termina con "Done." y el smoke test en 404.
 - [ ] `make test-infra` todo ✓.
 - [ ] Dashboard: las cuatro píldoras en verde.
-- [ ] Casos: 14 de 14.
-- [ ] Resumen → Invariantes: todo en 0 con ✓.
+- [ ] Cases: "14 of 14 cases pass".
+- [ ] Overview → Invariants: todo en 0 con ✓.
 - [ ] El informe final está en `delivery_4/group5_delivery4.pdf`.
 - [ ] El repositorio tiene el tag `v1.0-final`.
 - [ ] Al terminar: `./teardown.sh`.

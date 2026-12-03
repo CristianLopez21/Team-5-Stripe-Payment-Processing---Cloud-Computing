@@ -1,9 +1,10 @@
 # Documentación del proyecto · Equipo 5 · Pagos tipo Stripe
 
-Esta carpeta explica **todo el proyecto en español**: qué se diseñó en las entregas 1 a 4, cómo está
-construido el prototipo, cómo ejecutarlo, cómo demostrar cada caso y cómo leer los resultados.
-Los informes oficiales (en inglés) siguen siendo los PDF de cada entrega; esta documentación es la
-guía práctica para ejecutar, demostrar y defender el trabajo.
+Esta carpeta es la **documentación interna del equipo, en español**: qué se diseñó en las entregas 1
+a 4, cómo está construido el prototipo, cómo ejecutarlo, cómo demostrar cada caso y cómo leer los
+resultados. La versión en inglés que se presenta está en [`../en/README.md`](../en/README.md). Los
+informes oficiales (en inglés) siguen siendo los PDF de cada entrega; esta documentación es la guía
+práctica para ejecutar, demostrar y defender el trabajo.
 
 | # | Documento | Para qué sirve |
 |---|---|---|
@@ -14,6 +15,7 @@ guía práctica para ejecutar, demostrar y defender el trabajo.
 | 5 | [Resiliencia y resultados](05-resiliencia-y-resultados.md) | Escenarios de falla A, B y C, pruebas de carga, presupuesto de error del SLA y costos. |
 | 6 | [Dashboard](06-dashboard.md) | Manual de la interfaz web (`make dashboard`), pestaña por pestaña. |
 | 7 | [Guía de demostración y defensa](07-guia-de-defensa.md) | Guion de demo de 10 minutos y preguntas frecuentes con sus respuestas. |
+| 8 | [Guía de ejecución y exposición](08-guia-de-ejecucion-y-exposicion.md) | Preparar el entorno, abrir la consola de Floci y el dashboard, y mostrar un pago en vivo. |
 
 ## Ruta rápida
 
@@ -21,12 +23,12 @@ guía práctica para ejecutar, demostrar y defender el trabajo.
 cd prototype
 ./setup.sh            # levanta Floci, PostgreSQL y el receptor de webhooks; despliega 42 recursos (~2-3 min)
 make dashboard        # abre http://127.0.0.1:8090 en el navegador
-#   Casos → "Ejecutar todos"      14 casos del contrato contra la API real
-#   Ejecutar → Escenario A/B/C    pruebas de falla con evidencia nueva
+#   Cases → "Run all"             14 casos del contrato contra la API real
+#   Run → Scenario A/B/C          pruebas de falla con evidencia nueva
 ./teardown.sh         # al terminar, borra todo
 ```
 
-![Resumen del dashboard](img/01-resumen.png)
+![Resumen del dashboard](../img/01-overview.png)
 
 ## Dónde está cada cosa en el repositorio
 
