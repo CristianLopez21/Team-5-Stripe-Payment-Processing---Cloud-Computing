@@ -43,6 +43,24 @@ make demo         # end-to-end flow (client/demo.py)
 6. Writes `.env.generated`.
 7. Runs a smoke test.
 
+### Test client (`client/`)
+
+`demo.py`, `scenarios.py` and `mock_server.py` use only the standard library. `loadtest.py` uses `httpx`, so the client has its own virtual environment (needed for the load test and the P4 unit tests):
+
+```bash
+python3 -m venv client/.venv
+client/.venv/bin/pip install -r client/requirements.txt
+
+set -a; source .env.generated; set +a      # exports API_BASE_URL and the DB settings
+python3 client/demo.py                     # one payment, followed through outbox, ledger and webhook
+python3 client/scenarios.py                # approved, replay, 409, declined, review, block, timeout, 400
+client/.venv/bin/python client/loadtest.py --rps 5 --duration 60 --concurrency 16 --retry \
+    --output ../delivery_4/evidence/loadtest-normal.csv
+client/.venv/bin/python -m unittest discover -s tests/p4_client -t . -v
+```
+
+`make demo` runs `client/demo.py` with `.env.generated` already loaded.
+
 The API base URL is stable: `http://localhost:4566/restapis/t5api/dev/_user_request_`
 
 ```bash
@@ -109,7 +127,7 @@ Database from the host: `psql postgresql://t5app:t5localpass@localhost:5432/paym
 
 ## 7. Deploying to AWS Academy (Learner Lab)
 
-The professor may require real AWS. In that case:
+AWS Academy Learner Lab access was not made available to the team during Delivery 4, so every result in the report comes from the Floci emulator. The Terraform keeps a real-AWS mode for when an account is available; it has been written for the Learner Lab constraints but has **not** been exercised against real AWS:
 
 ```bash
 # 1. Copy the Learner Lab credentials (AWS Details → AWS CLI) into ~/.aws/credentials
