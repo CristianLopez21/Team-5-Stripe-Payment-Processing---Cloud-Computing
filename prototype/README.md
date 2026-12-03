@@ -70,6 +70,20 @@ curl -s -X POST "$API_BASE_URL/v1/payments" \
   -d '{"seller_id":"sel_123","amount_minor":2500,"currency":"USD","payment_method":{"token":"tok_visa_approved"}}'
 ```
 
+### Dashboard (`dashboard/`)
+
+A local web UI over the running environment (standard library only, no build step):
+
+```bash
+make dashboard        # http://127.0.0.1:8090
+```
+
+It shows the live architecture with queue and table counters, creates payments with every magic token,
+runs the 14 contract cases, traces a payment through PostgreSQL, the outbox, the ledger, the webhook
+delivery and the Lambda logs, and starts the demo, the unit tests, chaos A/B/C and load tests from the
+browser. It also charts every CSV under `delivery_4/evidence/`. The user guide (Spanish) is
+[`../docs/06-dashboard.md`](../docs/06-dashboard.md).
+
 ## 3. Day-to-day commands
 
 Run `make help` to list all targets.
@@ -100,6 +114,7 @@ Database from the host: `psql postgresql://t5app:t5localpass@localhost:5432/paym
 | `src/payment_api`, `src/fraud_scoring`, `src/bank_sim`, `src/common` | Synchronous path | P2 |
 | `src/outbox_relay`, `src/ledger_worker`, `src/webhook_worker` | Asynchronous path | P3 |
 | `client/` | Demo, scenario tests, load test, API mock | P4 |
+| `dashboard/` | Local web dashboard (`make dashboard`) | — |
 | `chaos/` | `scenario_a.sh` (P2), `scenario_b.sh` (P1), `scenario_c.sh` (P3), `run_all.sh` (P4) | — |
 | `tests/p1_infra` … `tests/p4_client` | One folder per owner | — |
 
