@@ -1,7 +1,7 @@
-# Barrido periódico del outbox: publica cada minuto los eventos que payment-api no logró enviar.
+# Periodic outbox sweep: every minute, publishes the events that payment-api failed to send.
 resource "aws_cloudwatch_event_rule" "outbox_relay" {
   name                = "t5-outbox-relay-schedule"
-  description         = "Invoca t5-outbox-relay cada minuto"
+  description         = "Invokes t5-outbox-relay every minute"
   schedule_expression = "rate(1 minute)"
 }
 

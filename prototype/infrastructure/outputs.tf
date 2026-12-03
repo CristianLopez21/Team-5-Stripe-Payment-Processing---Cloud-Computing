@@ -1,5 +1,5 @@
 output "api_base_url" {
-  description = "URL base de la API para el cliente (sin la ruta /v1/...)."
+  description = "Base API URL for the client (without the /v1/... path)."
   value = var.use_emulator ? (
     "${var.emulator_endpoint}/restapis/${aws_api_gateway_rest_api.payments.id}/${aws_api_gateway_stage.dev.stage_name}/_user_request_"
   ) : aws_api_gateway_stage.dev.invoke_url

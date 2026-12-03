@@ -1,5 +1,5 @@
-# Proveedor AWS. Con use_emulator = true todas las llamadas van a Floci;
-# con false se usan las credenciales normales (AWS Academy) y nada de esto se aplica.
+# AWS provider. With use_emulator = true every call goes to Floci;
+# with false the regular credentials (AWS Academy) are used and none of this applies.
 
 provider "aws" {
   region = var.region

@@ -1,6 +1,6 @@
-# Colas del camino asíncrono, cada una con su DLQ (contracts/resources.md).
-# visibility 60 s y maxReceiveCount 5: un mensaje que falla de forma continua llega a la DLQ
-# en ~5 minutos, que es justo el límite del Escenario C (BD caída 2–5 min).
+# Asynchronous-path queues, each with its own DLQ (contracts/resources.md).
+# visibility 60 s and maxReceiveCount 5: a message that keeps failing reaches the DLQ
+# in ~5 minutes, which is exactly the upper bound of Scenario C (database down 2–5 min).
 
 locals {
   queues = {
@@ -13,7 +13,7 @@ resource "aws_sqs_queue" "dlq" {
   for_each = local.queues
 
   name                      = "${each.value}-dlq"
-  message_retention_seconds = 1209600 # 14 días, para poder reprocesar con calma
+  message_retention_seconds = 1209600 # 14 days, to allow unhurried reprocessing
 }
 
 resource "aws_sqs_queue" "main" {
@@ -21,7 +21,7 @@ resource "aws_sqs_queue" "main" {
 
   name                       = each.value
   visibility_timeout_seconds = 60
-  message_retention_seconds  = 345600 # 4 días
+  message_retention_seconds  = 345600 # 4 days
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dlq[each.key].arn
