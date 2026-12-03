@@ -8,7 +8,10 @@ locally testable Lambda functions.
 
 \begin{center}
 \small
-\begin{tabular}{p{3.1cm}p{4.0cm}p{7.1cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.1cm}
+  >{\raggedright\arraybackslash}p{3.8cm}
+  X}
 \toprule
 Logical service & Prototype component & Responsibility and boundary \\
 \midrule
@@ -24,7 +27,7 @@ Payment Store / Event Publisher & PostgreSQL \texttt{payments} and \texttt{outbo
 payment and its durable event. The API publishes to SQS after commit; the scheduled outbox relay
 is the recovery path if direct publication fails. \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 The public API remains \texttt{POST /v1/payments} and

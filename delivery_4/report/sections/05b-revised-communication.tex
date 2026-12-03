@@ -41,7 +41,10 @@ Three properties that were design assertions in Delivery~2 are now exercised by 
 \subsection{Theoretical Design (D2/D3) versus the Validated Prototype}
 \begin{center}
 \small
-\begin{tabular}{p{3.4cm}p{5.1cm}p{5.6cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.0cm}
+  >{\raggedright\arraybackslash}p{4.6cm}
+  >{\raggedright\arraybackslash}X}
 \toprule
 Concern & Delivery~2/3 design & Prototype (Floci) \\
 \midrule
@@ -61,7 +64,7 @@ Webhook retries & Retries for up to three days, HMAC SHA-256 signed, then dead-l
 Five attempts with backoff of 30/60/120/240\,s (about 7.5 minutes), HMAC SHA-256 signed, then
 \texttt{t5-notifications-dlq} and manual redrive. ADR-D4-05. \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 \subsection{Trade-offs Discovered in Implementation}
@@ -90,7 +93,7 @@ Five attempts with backoff of 30/60/120/240\,s (about 7.5 minutes), HMAC SHA-256
         the database; its retry window is set by its own backoff (ADR-D4-05), which the first
         implementation got wrong.
   \item \textbf{Operational recovery.} A dedicated DLQ redrive helper
-        (\texttt{chaos/redrive\_dlq.py}) moves genuinely stuck messages from a DLQ back to its
+        (\path{chaos/redrive_dlq.py}) moves genuinely stuck messages from a DLQ back to its
         source queue, the portable equivalent of \texttt{aws sqs start-message-move-task}.
 \end{itemize}
 

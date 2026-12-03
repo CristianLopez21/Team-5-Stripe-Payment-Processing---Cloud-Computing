@@ -13,7 +13,8 @@ measurement. The report labels every local value as **[Measured]**.
 | Client contract tests against the mock | `p4-mock-scenarios.txt` | 3 |
 | Load steps at 2, 5, 10 req/s (warmed) | `loadtest-*.csv`, `loadtest-stage-*.txt` | 3, 10 |
 | Saturation attempt at 20 and 40 req/s | `saturation-20261202-1929/` | 3, 10 |
-| Latency figure | `figures/load-latency.png` | 3 |
+| Latency figure and its generator (provenance-verified CSVs only) | `figures/load-latency.png`, `figures/plot_latency.py` | 3 |
+| Terraform validation in AWS mode (`use_emulator=false`, no credentials) | `terraform-validate.txt` | 2 |
 | Scenario A — instance failure (runs 1 and 2) | `chaos-a/` | 4, 10 |
 | Scenario B — AZ failure simulation | `chaos-b/20261202-171423/` | 5, 10 |
 | Scenario C — database outage | `chaos-c/20261202-171846/` | 6, 10 |
@@ -27,6 +28,11 @@ measurement. The report labels every local value as **[Measured]**.
   PostgreSQL. It does not exercise ALB, ARC or Aurora behavior. Its baseline p95 (9,495 ms) is
   contaminated by three probes that started after the fault, so it is not reported as a
   healthy baseline.
+- **Percentile methods.** Scenario B computes p95 as `sorted(xs)[int(0.95*n)-1]`, while
+  `client/loadtest.py` uses nearest rank (`ceil(0.95*n)-1`). On the same 24 baseline values they
+  give 9,495 ms and 10,002 ms; the report keeps both and notes they are not directly comparable.
+- **Floci approval.** The team reported that the professor approved using Floci; no documentary
+  evidence of that approval is stored in the repository.
 - **Saturation.** The 40 req/s runs degraded (41 % and 98 % errors) and the local services
   stopped during the sequence, so the third 40 req/s run and the 80 req/s step were not run.
   The results show where the single host saturates, not a capacity of the design.
