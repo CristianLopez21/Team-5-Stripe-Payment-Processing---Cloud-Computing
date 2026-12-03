@@ -88,7 +88,7 @@ const Charts = (() => {
 
   /* points: [{x, y, group, html}] ; groups: [{key, label, color}] */
   function scatter(container, points, { groups, xTitle, yTitle, bands, height = 300 }) {
-    if (!points.length) { container.innerHTML = '<p class="empty">Sin datos.</p>'; return; }
+    if (!points.length) { container.innerHTML = '<p class="empty">No data.</p>'; return; }
     const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
     const f = frame(container, { height, xMin: Math.min(...xs), xMax: Math.max(...xs), yMin: 0, yMax: Math.max(...ys),
       xTitle, yTitle });
@@ -107,7 +107,7 @@ const Charts = (() => {
   /* series: [{label, color, points:[{x,y}]}] — crosshair tooltip with every series at the hovered x */
   function lines(container, series, { xTitle, yTitle, bands, height = 280 }) {
     const all = series.flatMap((s) => s.points);
-    if (!all.length) { container.innerHTML = '<p class="empty">Sin datos.</p>'; return; }
+    if (!all.length) { container.innerHTML = '<p class="empty">No data.</p>'; return; }
     const f = frame(container, { height, xMin: Math.min(...all.map((p) => p.x)), xMax: Math.max(...all.map((p) => p.x)),
       yMin: 0, yMax: Math.max(1, ...all.map((p) => p.y)), xTitle, yTitle });
     drawBands(f, bands);
@@ -142,7 +142,7 @@ const Charts = (() => {
       <div class="bar-row" data-k="${k}">
         <span>${i.label}</span>
         <div class="track"><div class="fill" style="width:${(i.value / max) * 100}%;background:${i.color}"></div></div>
-        <span class="val">${i.value.toLocaleString("es")}${unit}</span>
+        <span class="val">${i.value.toLocaleString("en-US")}${unit}</span>
       </div>`).join("")}</div>`;
     container.querySelectorAll(".bar-row").forEach((row) => {
       const i = items[row.dataset.k];

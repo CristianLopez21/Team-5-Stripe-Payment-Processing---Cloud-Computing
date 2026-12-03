@@ -1,8 +1,8 @@
-Escenario B — resumen [Medido en el prototipo local]
-peticiones totales: 169   fallidas (5xx/timeout): 68
-línea base   : 24 req, p95 9495 ms
-durante falla: 65 req, fallidas 65, p95 10011 ms
-después      : 80 req, fallidas 0, p95 56 ms
-primera respuesta válida tras la falla: 36.0 s después (nueva instancia Lambda, incluye cold start)
-ventana de BD caída: 34.8 s (incluye el arranque de PostgreSQL)
-códigos: 000=15, 404=101, 503=53
+Scenario B — summary [Measured on the local prototype]
+total requests: 169   failed (5xx/timeout): 68
+baseline     : 24 req, p95 9495 ms
+during fault : 65 req, failed 65, p95 10011 ms
+after        : 80 req, failed 0, p95 56 ms
+first valid response after the fault: 36.0 s later (new Lambda instance, includes cold start)
+database down window: 34.8 s (includes PostgreSQL startup)
+codes: 000=15, 404=101, 503=53

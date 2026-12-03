@@ -1,0 +1,567 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage[hyphens]{url}
+\IfFileExists{placeins.sty}{\usepackage[section]{placeins}}{}
+\usepackage{hyperref}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue!50!black,citecolor=black}
+\setlength{\emergencystretch}{3em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\measured}{\textbf{[Measured, local]}}
+\newcommand{\design}{\textbf{[D3 design]}}
+\newcommand{\repourl}{\href{https://github.com/CristianLopez21/Team-5-Stripe-Payment-Processing---Cloud-Computing}{\texttt{github.com/CristianLopez21/Team-5-Stripe-Payment-Processing{-}{-}{-}Cloud-Computing}}}
+
+\title{Stripe Payment Processing\\[0.3em]\large Prototype Report --- UC-01 \emph{Make a Payment} on the Floci AWS emulator}
+\author{%
+  Team 5 --- Cloud Computing, Universidad Distrital Francisco Jos\'e de Caldas\\[0.8em]
+  \small
+  \begin{tabular}{lll}
+  Juan Diego Grajales Castillo & 20221020128 & P1 --- infrastructure \& operations \\
+  Xiomara Salom\'e Arias Arias & 20222020028 & P2 --- synchronous payment path \\
+  Cristian Santiago Lopez Cadena & 20222020027 & P3 --- asynchronous path \& data \\
+  Arlo Nicol\'as Ocampo Gallego & 20221020104 & P4 --- client, testing \& report
+  \end{tabular}}
+\date{December 3, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent This report documents the prototype built for Delivery~4: what was implemented, how it
+was built (from the full git history of the repository), how it was tested and what it measured.
+The prototype is a vertical slice of UC-01 \emph{Make a Payment}: a REST API, six AWS Lambda
+functions, two SQS queues with dead-letter queues, two DynamoDB tables, an EventBridge schedule and
+a PostgreSQL ledger, all created by Terraform (42 resources) on the Floci AWS emulator because AWS
+Academy access was not made available. Every payment is idempotent, is written together with its
+outbox event in one transaction, is posted once to a double-entry ledger and produces a signed
+webhook. The slice was exercised with 8 functional cases, 66 automated checks, load steps up to
+10~req/s and three failure scenarios; the invariants (no duplicate charge, no lost event, balanced
+ledger) held in all of them. Every number marked \measured{} comes from the files in
+\path{delivery_4/evidence/}; none of them is an AWS measurement.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==========================================================================================
+\section{Introduction and scope}
+\label{sec:intro}
+
+Deliveries 1--3 specified a Stripe-like payment platform: requirements and workload model (D1),
+software architecture with eleven services and data owners (D2), and a production design on AWS
+with two regional cells, three Availability Zones each, ECS Fargate, sharded Aurora, MSK and a
+cost model (D3). Delivery~4 asked for a working prototype of one use case, evidence that it
+behaves as designed, three failure scenarios and a revised architecture. The Delivery~4 report
+(\path{delivery_4/group5_delivery4.pdf}) covers the scenarios, the revised architecture, the
+quantitative analysis and the cost. This document is the companion \emph{prototype report}: it
+describes the software that was built, how the team built it and what it showed.
+
+\paragraph{In scope.} UC-01 end to end: \texttt{POST /v1/payments} with an
+\texttt{Idempotency-Key}, fraud scoring, bank authorization, the transactional outbox,
+asynchronous double-entry ledger posting, HMAC-signed seller webhooks with retries and DLQs,
+\texttt{GET /v1/payments/\{id\}}, the test client, the failure-injection scripts and a local
+dashboard.
+
+\paragraph{Out of scope.} Authentication, the PCI cardholder-data environment and real
+tokenization, VPC networking, multiple regions, Kafka/MSK and Debezium. They stay in the D3
+design; Section~\ref{sec:decisions} lists how each one was replaced.
+
+\paragraph{Constraint.} AWS Academy Learner Lab access was not made available to the team. The
+prototype therefore runs on Floci~2.5.0 (\texttt{floci/floci}, MIT), an AWS API emulator, on one
+Linux host with Docker. The same Terraform has a \texttt{use\_emulator=false} mode that validates
+against the AWS provider (\path{delivery_4/evidence/terraform-validate.txt}), but it was never
+applied to a real account.
+
+% ==========================================================================================
+\section{Team and roles}
+\label{sec:team}
+
+The four members worked on all four deliveries. For Delivery~4 the work was split into four
+roles with a shared contract (\path{prototype/contracts/}) frozen before the parallel work
+started.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.2cm}lL}
+\toprule
+Member & Role & Main deliverables in the prototype \\
+\midrule
+Juan Diego Grajales Castillo & P1 & Docker Compose, Terraform (42 resources), \texttt{setup.sh}/\texttt{teardown.sh}, packaging, \texttt{scripts/floci.py}, Scenario~B, infrastructure checks, dashboard, documentation and diagrams. \\
+Xiomara Salom\'e Arias Arias & P2 & \texttt{t5-payment-api}, \texttt{t5-fraud-scoring}, \texttt{t5-bank-sim}: idempotency with a lease, outcome rules, transactional outbox; P2 unit and integration tests. \\
+Cristian Santiago Lopez Cadena & P3 & \texttt{t5-outbox-relay}, \texttt{t5-ledger-worker}, \texttt{t5-webhook-worker}: deduplication, double entry, HMAC signing, retries; Scenario~C and the revised communication design. \\
+Arlo Nicol\'as Ocampo Gallego & P4 & \texttt{client/} (demo, scenarios, load test, mock server), P4 tests, evidence collection, Scenario~A runs, Delivery~4 report and execution guide. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ==========================================================================================
+\section{Development history}
+\label{sec:history}
+
+The repository holds 105 non-merge commits from 2026-09-17 to 2026-12-03 plus five merged or
+open pull requests. Figure~\ref{fig:commits} assigns each commit to the area where it changed
+most lines.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/commits_by_day.png}
+\caption{Commits per active day by area (\texttt{figures/make\_figures.py}, from \texttt{git log
+--numstat}).}
+\label{fig:commits}
+\end{figure}
+
+\paragraph{Reading the history.} Deliveries 1--3 were committed as a few large documents (one or
+two commits per milestone). Delivery~4 was developed as small, reviewable commits: the
+infrastructure alone is 42 commits on 2026-11-30, each adding one resource family and its fix.
+Commit counts are not a measure of effort or authorship: P2, P3 and P4 delivered their parts as
+one or two large commits or pull requests (\texttt{2d0ba25}, \texttt{fe64004}, \texttt{9a17516},
+\texttt{17154bc}), while most integration, translation and documentation work was committed from
+a single account. The phases are summarized in Table~\ref{tab:phases}; Appendix~\ref{app:commits}
+lists the representative commits.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lrlL}
+\toprule
+Dates (2026) & Commits & Pull request & What was built \\
+\midrule
+09-17 -- 11-27 & 10 & --- & Deliveries 1--3: requirements, software architecture, AWS design, diagrams and reports. \\
+11-30 & 42 & merged into \texttt{main} & Delivery~4 plan, contracts, the whole infrastructure (Compose, Terraform, packaging, setup, checks) and Scenario~B. \\
+12-01 & 4 & --- & P1 log; P2 synchronous path (\texttt{payment-api}, fraud, bank) with tests. \\
+12-02 & 2 & \#1, direct & P3 asynchronous workers and Scenario~C; P4 client, evidence and report draft. \\
+12-02 & 14 & \#2 & Webhook backoff fix, English translation of \path{prototype/}, contracts frozen at v1.0, report sections and PDF. \\
+12-02 & 16 & \#3 & Local dashboard and the Spanish team documentation. \\
+12-02 & 1 & \#4 & P4 execution guide and final report revisions (merged with conflicts resolved). \\
+12-03 & 16+ & \#5 & Fully English UI and evidence labels, English documentation, presentation, AWS-icon diagrams and this report. \\
+\bottomrule
+\end{tabularx}
+\caption{Development phases reconstructed from the commit history.}
+\label{tab:phases}
+\end{table}
+
+% ==========================================================================================
+\section{Architecture}
+\label{sec:architecture}
+
+\subsection{From the production design to the prototype}
+The D3 production cell (Figure~\ref{fig:revised}) runs ECS Fargate tasks behind an ALB in three
+Availability Zones, sharded Aurora behind RDS Proxy, MSK with Debezium for outbox events, SQS work
+queues and DynamoDB for idempotency \design. The prototype keeps every contract and invariant of
+that design and changes only the runtime of each piece (Figure~\ref{fig:mapping}); each change is
+an ADR in Section~\ref{sec:decisions}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\linewidth]{../diagrams/revised_architecture.png}
+\caption{Revised production cell (us-east-1). Orange boxes are the changes motivated by the
+prototype's failure scenarios. Drawn with the official AWS Architecture Icons.}
+\label{fig:revised}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{../diagrams/d3_to_prototype.png}
+\caption{How each D3 component was replaced in the prototype (ADR-D4-01 to ADR-D4-05).}
+\label{fig:mapping}
+\end{figure}
+
+\subsection{The deployed slice}
+Figure~\ref{fig:slice} shows the 42 Terraform resources running on Floci and the two containers
+next to it: PostgreSQL~16, standing in for RDS/Aurora, and the seller's webhook receiver.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../diagrams/prototype_slice.png}
+\caption{The prototype on Floci. Solid arrows are synchronous calls; dashed arrows are
+asynchronous messages. Every Floci resource name carries the \texttt{t5-} prefix.}
+\label{fig:slice}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+Resource family & Prototype resources \\
+\midrule
+API & API Gateway REST API \texttt{t5api}, stage \texttt{dev}, routes \texttt{POST /v1/payments} and \texttt{GET /v1/payments/\{id\}}. \\
+Compute & Six Lambda functions (Python~3.12, 256~MB), one least-privilege IAM role each, two SQS event-source mappings. \\
+Messaging & \texttt{t5-payment-events} and \texttt{t5-notifications}, each with a DLQ (visibility 60~s, \texttt{maxReceiveCount}~5); EventBridge rule \texttt{rate(1 minute)} for the outbox relay. \\
+Data & DynamoDB \texttt{t5-idempotency} (TTL 24~h) and \texttt{t5-webhook-deliveries}; PostgreSQL~16 with payments, outbox (DS-02) and the ledger (DS-04) in one instance. \\
+Operations & CloudWatch log groups per function; \texttt{rds.tf} and its security group only when \texttt{use\_emulator=false}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ==========================================================================================
+\section{Implementation}
+\label{sec:implementation}
+
+\subsection{Infrastructure as code}
+\texttt{prototype/setup.sh} brings the whole slice up with one command in about one minute
+(two to three minutes the first time, while images download). Figure~\ref{fig:setup} shows its
+steps. \texttt{teardown.sh} removes everything; \texttt{make test-infra} checks the deployed
+resources against \path{contracts/resources.md} (26 checks).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../diagrams/setup_pipeline.png}
+\caption{What \texttt{setup.sh} does. The smoke test expects HTTP 404 for a payment that does not exist.}
+\label{fig:setup}
+\end{figure}
+
+Several fixes made the setup reproducible (Section~\ref{sec:defects}): Floci's
+\texttt{override-id} tag is ignored so that Terraform does not redeploy the API on every apply,
+event-source mappings are created after the IAM policies they need, the database password is
+read from one place, and dependencies are always installed inside a container so packaging does
+not depend on the host's Python.
+
+\subsection{Contracts}
+The contracts were written first and frozen at v1.0 (\path{prototype/contracts/CHANGELOG.md}):
+\texttt{openapi.yaml} for the public API, \texttt{events.schema.json} for the four payment events,
+\texttt{internal-calls.md} for the fraud and bank invocations, \texttt{dynamodb-tables.md},
+\texttt{schema.sql} and \texttt{resources.md} with the exact resource names. Freezing them let the
+four roles work in parallel against the same names and payloads.
+
+\subsection{Lambda functions}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{llL}
+\toprule
+Function & Trigger & Responsibility \\
+\midrule
+\texttt{t5-payment-api} & API Gateway & Validates the request, reserves the idempotency key with a conditional \texttt{PutItem} and a 20~s lease, calls fraud (0.3~s timeout) and bank (3~s), writes payment and outbox row in one transaction, publishes the event directly and stores the response for replays. \\
+\texttt{t5-fraud-scoring} & invoke & Rule-based decision: \texttt{block} at $\geq$1\,000\,000, \texttt{review} at $\geq$500\,000 or \texttt{tok\_review}, \texttt{allow} otherwise. \\
+\texttt{t5-bank-sim} & invoke & Deterministic bank: approved, declined, error or timeout by test token. \\
+\texttt{t5-outbox-relay} & EventBridge 1~min & Publishes outbox rows that still have no \texttt{sent\_at} (when the direct publish failed). \\
+\texttt{t5-ledger-worker} & SQS & Deduplicates by \texttt{event\_id} (\texttt{processed\_events}), writes one journal per event and two balanced lines for \texttt{payment.authorized}; a deferred trigger rejects unbalanced journals. \\
+\texttt{t5-webhook-worker} & SQS & Signs the webhook with \texttt{Stripe-Signature: t=\ldots,v1=HMAC-SHA256}, records each delivery and retries with backoff 30/60/120/240~s before the DLQ. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The outcome of a payment combines fraud and bank: \texttt{authorized} (201), \texttt{failed}
+with \texttt{fraud\_blocked}, \texttt{card\_declined} or \texttt{bank\_error} (402),
+\texttt{requires\_review} (201) and \texttt{pending} on bank timeout (201). A replay with the same
+key returns the stored status code and \texttt{Idempotent-Replayed: true}; the same key with a
+different body returns 409. Figures~\ref{fig:seqsync} and~\ref{fig:seqasync} show both paths.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{../diagrams/sequence_sync.png}
+\caption{Synchronous path of a payment.}
+\label{fig:seqsync}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{../diagrams/sequence_async.png}
+\caption{Asynchronous path: ledger posting and signed webhook.}
+\label{fig:seqasync}
+\end{figure}
+
+\subsection{Size of the code}
+Figure~\ref{fig:code} counts the non-blank lines of the tracked files of each component. The
+orchestrator holds most of the business logic; tests, the dashboard and the failure scripts are
+together larger than the six functions.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/code_size.png}
+\caption{Non-blank lines per component of \texttt{prototype/} (git-tracked files only).}
+\label{fig:code}
+\end{figure}
+
+% ==========================================================================================
+\section{Testing and the test client}
+\label{sec:testing}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/tests.png}
+\caption{Automated checks passing on 2026-12-03.}
+\label{fig:tests}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{P2 synchronous tests} (\path{tests/p2_sync}): 18 tests; with
+  \texttt{P2\_INTEGRATION=1} they also run against the live API.
+\item \textbf{P3 asynchronous tests} (\path{tests/p3_async}): 15 tests with fixture events,
+  including duplicates and the webhook backoff schedule.
+\item \textbf{P4 client tests} (\path{tests/p4_client}): 7 tests of percentiles, environment
+  loading and request building, with no Docker needed.
+\item \textbf{Infrastructure checks} (\texttt{make test-infra}): 26 checks of names, memory,
+  environment variables, mappings, the relay schedule, the ledger trigger and the receiver.
+\item \textbf{Client} (\path{prototype/client/}): \texttt{demo.py} follows one payment from the
+  API to the webhook; \texttt{scenarios.py} runs the 8 contract cases (approved, replay, conflict,
+  declined, review, block, bank timeout, validation); \texttt{loadtest.py} runs open-loop load at
+  a fixed rate and retries 503 with the same key. A mock server lets P4 test the client without
+  the stack.
+\item \textbf{Dashboard cases}: 14 contract cases run from the browser (Section~\ref{sec:dashboard}).
+\end{itemize}
+
+% ==========================================================================================
+\section{Local dashboard}
+\label{sec:dashboard}
+
+\texttt{make dashboard} serves a single-page app on \texttt{127.0.0.1:8090}
+(\path{prototype/dashboard/}, standard library only). It shows the live architecture with queue
+depths and invariants, creates payments, runs the contract cases, traces one payment across
+PostgreSQL, SQS, DynamoDB and the logs, shows the ledger, redrives DLQs, launches the allowed
+jobs (demo, tests, chaos A/B/C, load) and charts the evidence CSVs.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{../diagrams/dashboard_architecture.png}
+\caption{How the dashboard reaches Floci, PostgreSQL, the jobs and the evidence.}
+\label{fig:dasharch}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{../../docs/img/01-overview.png}
+\caption{Overview tab after the test runs: 128 payments, 128 journals, 128 webhooks delivered,
+empty queues and DLQs, all invariants at zero.}
+\label{fig:dashboard}
+\end{figure}
+
+% ==========================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Functional behavior}
+\texttt{scenarios.py} passed its 8 cases against the live API and the dashboard passed its 14
+cases \measured. \texttt{demo.py} followed one payment through the six steps (API, outbox row with
+\texttt{sent\_at}, journal with two balanced lines, delivery item \texttt{delivered}, receiver log)
+with the same \texttt{payment\_id} and \texttt{event\_id}
+(\path{delivery_4/evidence/p4-live-demo.txt}).
+
+\subsection{Load}
+After a concurrency-matched warm-up, the step-up runs at 2, 5 and 10~req/s completed 20/20, 50/50
+and 100/100 requests with HTTP~201 and no errors \measured. Latency fell as the rate rose
+(Figure~\ref{fig:load}) because more Lambda containers stayed warm. At 20~req/s every request
+still succeeded but p95 rose to about 10--12~s; at 40~req/s 41\,\% and 98\,\% of the requests
+failed and the local containers stopped. That is the limit of one host running every Lambda as a
+container, not a capacity of the design; the Delivery~4 report, Section~3, describes those runs
+and their limits.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/load_percentiles.png}
+\caption{Nearest-rank latency percentiles of the warmed load steps \measured.}
+\label{fig:load}
+\end{figure}
+
+\subsection{Scenario A --- loss of a compute instance}
+At 4~req/s the warm \texttt{t5-payment-api} container was terminated at $t=10.2$~s. All 162
+requests returned 201 at the first attempt; p95 was 180~ms before and 181~ms after, the first
+response after the termination came 0.19~s later and no idempotency key was duplicated
+(Figure~\ref{fig:a}) \measured. Floci replaced the container transparently, as Lambda would.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/scenario_a_latency.png}
+\caption{Scenario A (run \texttt{20261201-165253}): latency of every request.}
+\label{fig:a}
+\end{figure}
+
+\subsection{Scenario B --- loss of an Availability Zone (simulated)}
+The script killed the six warm Lambda containers and stopped the PostgreSQL writer for 34.8~s
+while a probe called \texttt{GET /v1/payments/\{id\}} at 2~req/s. All 65 probes sent
+during the fault failed with 503 or a timeout (15 timeouts in the whole run); the first valid answer came 36.0~s after the fault and
+recovery p95 was 56~ms (Figure~\ref{fig:b}) \measured. Regional services (SQS, DynamoDB) answered
+throughout. The 34.8~s gap is what the revised design removes with RDS Proxy, Aurora failover and
+ARC zonal shift.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/scenario_b_probe.png}
+\caption{Scenario B (run \texttt{20261202-171423}): probe latency and outcome.}
+\label{fig:b}
+\end{figure}
+
+\subsection{Scenario C --- database outage}
+PostgreSQL was stopped for 199.2~s under 3~req/s of payments. The API answered 503 with
+\texttt{Retry-After} while the database was down, the client retried with the same key, and the
+queues drained after recovery (Figure~\ref{fig:c}). Of 885 requests, 837 reached 201, 47 ended in
+503 after their retries and 1 in 409; the 825 authorized payments have exactly 825 journals, with
+no duplicate journal, no unsent outbox row and empty DLQs \measured.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/scenario_c.png}
+\caption{Scenario C (run \texttt{20261202-171846}): queue depth (top) and final status of the
+requests by start time (bottom). The burst after recovery is the client's retries.}
+\label{fig:c}
+\end{figure}
+
+\subsection{Webhook retries}
+With a seller endpoint that always fails, the worker made 5 delivery attempts and the message
+reached the DLQ 313~s after the payment (Figure~\ref{fig:wh}) \measured. Floci redelivers on the
+queue's 60~s visibility timeout instead of the per-message visibility the worker sets, so the
+local run shows the attempts and the DLQ hand-off; the 30/60/120/240~s schedule is covered by the
+P3 unit tests.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/webhook_retry.png}
+\caption{Webhook retry run \texttt{20261202-221203}.}
+\label{fig:wh}
+\end{figure}
+
+% ==========================================================================================
+\section{Defects found and fixed}
+\label{sec:defects}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+Commit & Defect and fix \\
+\midrule
+\texttt{11f62e0} & The webhook backoff shortened the message visibility to 2/4/8/16~s, so a failing seller was dead-lettered in about 30~s instead of minutes. Fixed to 30/60/120/240~s; ADR-D4-05 documents the window. \\
+\texttt{0eee21e}, \texttt{dddfd88} & Floci's \texttt{override-id} tag and unstable fields made Terraform redeploy the API on every apply. The tag is ignored and the redeploy trigger uses stable fields only. \\
+\texttt{012c4c6} & SQS event-source mappings could be created before their IAM policies and fail; they now depend on the policies. \\
+\texttt{3c4725d}, \texttt{4e0ce17} & The database password and AWS credentials were read in several places; \texttt{tf.sh} centralizes them. \\
+\texttt{2a321b4} & The webhook receiver handled one request at a time and slowed the workers; it now uses \texttt{ThreadingHTTPServer}. \\
+\texttt{36075e4}, \texttt{4b3dc21} & Scenario~B broke on locales with a decimal comma and left orphan probes; fixed with \texttt{LC\_NUMERIC=C} and process cleanup. \\
+\texttt{637b914}, \texttt{1be5440} & The AWS mode lacked the PostgreSQL security group and a strict smoke test; both were added. \\
+open (P2) & A cold \texttt{t5-fraud-scoring} can exceed 0.3~s and trigger the fail-open \texttt{allow} fallback for small amounts. It did not reproduce after warm-up; the policy is documented as a risk to confirm (\path{evidence/issue-draft-p2-fraud-fail-open.md}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ==========================================================================================
+\section{Design decisions}
+\label{sec:decisions}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+ADR & Decision for the prototype (the production design keeps the D3 choice) \\
+\midrule
+ADR-D4-01 & Fargate behind an ALB becomes API Gateway and Lambda: Floci emulates both, and the contracts do not depend on the runtime. \\
+ADR-D4-02 & Sharded Aurora behind RDS Proxy becomes one PostgreSQL~16 instance holding DS-02 (payments, outbox) and DS-04 (ledger). \\
+ADR-D4-03 & MSK becomes SQS with a DLQ; at-least-once delivery makes deduplication by \texttt{event\_id} mandatory, as in D3. \\
+ADR-D4-04 & Debezium CDC becomes a direct publish after commit plus an outbox relay every minute for the rows that were not published. \\
+ADR-D4-05 & The 72-hour webhook retry window becomes 5 attempts with 30/60/120/240~s backoff, then the DLQ and a manual redrive (\path{chaos/redrive_dlq.py}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Unchanged between production and prototype: the API and event contracts, idempotency with a
+lease, the outbox in the same transaction, deduplication by \texttt{event\_id}, double entry
+checked by a trigger and HMAC-signed webhooks.
+
+% ==========================================================================================
+\section{Limitations}
+\label{sec:limits}
+
+\begin{itemize}
+\item All measurements are local, on Floci and one host. Absolute latencies say nothing about
+  AWS; only the behavior (retries, idempotency, recovery order, invariants) carries over.
+\item Scenario~B is a model: killing containers and stopping PostgreSQL does not exercise the
+  ALB, ARC or Aurora. Its baseline p95 is contaminated by three probes that started after the
+  fault.
+\item The saturation sequence did not complete the three-run protocol at 40~req/s, and the 80~req/s
+  step was not run; no reproducible saturation threshold was established.
+\item Floci does not apply per-message visibility on redelivery, so the exact webhook backoff was
+  verified in unit tests rather than end to end.
+\item The Terraform AWS mode was validated but never applied, because no AWS account was available.
+\end{itemize}
+
+% ==========================================================================================
+\section{Reproducing the results}
+\label{sec:repro}
+
+Requirements: Docker with Compose, Python~3.10+ and \texttt{zip}; Terraform is optional (a
+container is used if it is missing). The infrastructure scripts and the dashboard use only the
+standard library; the test client needs \texttt{httpx}.
+
+\begin{small}
+\begin{verbatim}
+cd prototype
+pip install -r client/requirements.txt   # httpx, for client/
+./setup.sh                      # Floci, PostgreSQL, receiver, schema, 42 resources
+make test-infra                 # 26 infrastructure checks
+python3 client/demo.py          # one payment, end to end
+python3 client/scenarios.py     # 8 contract cases
+python3 client/loadtest.py --rps 5 --duration 10 --concurrency 10 --retry
+make chaos-a                    # also chaos-b, chaos-c
+make dashboard                  # http://127.0.0.1:8090
+./teardown.sh
+\end{verbatim}
+\end{small}
+
+The diagrams are regenerated with \path{delivery_4/diagrams/render_diagrams.py} and the charts of
+this report with \path{delivery_4/prototype_report/figures/make_figures.py}.
+
+% ==========================================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+
+The prototype shows that the D3 design's correctness rules work when the infrastructure fails.
+Losing a compute instance cost nothing visible (Scenario~A); losing the database cost
+availability but not correctness, because the client retried with the same key and the outbox,
+queues and deduplication delivered every event exactly once to the ledger (Scenario~C); losing an
+Availability Zone showed a 35~s gap that the revised design closes with RDS Proxy, Aurora
+failover and ARC zonal shift (Scenario~B). The work also found one real defect in the slice, the
+webhook backoff, which would have dead-lettered every slow seller in 30~seconds. The
+contract-first split let four people build the slice in parallel in four days, and the scripts,
+tests and dashboard make every number in this report reproducible from the repository.
+
+% ==========================================================================================
+\appendix
+\section{Representative commits}
+\label{app:commits}
+
+\begin{small}
+\begin{longtable}{llp{10.2cm}}
+\toprule
+Commit & Date & Change \\
+\midrule
+\endhead
+\texttt{eb7d355} & 09-17 & Repository structure. \\
+\texttt{befa99e} & 10-09 & Delivery~1 report. \\
+\texttt{ff6d99a} & 11-02 & Delivery~2 documentation and diagrams. \\
+\texttt{17c5c56} & 11-21 & Delivery~3 report; AWS architecture and diagrams follow (\texttt{0d4e1f4}, \texttt{53acd36}, \texttt{7091e38}). \\
+\texttt{7eb3b45} & 11-30 & Delivery~4 plan and role split. \\
+\texttt{002bd2a} & 11-30 & Docker Compose with Floci, PostgreSQL and the webhook receiver. \\
+\texttt{2425fbb} & 11-30 & AWS provider pointed at Floci, with the \texttt{use\_emulator} toggle (\texttt{2cbc9ac}). \\
+\texttt{739ccb6}, \texttt{22bc0f0} & 11-30 & DynamoDB tables; SQS queues with DLQs. \\
+\texttt{fb88721}, \texttt{da36bda} & 11-30 & Least-privilege IAM roles; Lambda functions and SQS mappings. \\
+\texttt{d161f8a}, \texttt{b56afae} & 11-30 & EventBridge schedule for the relay; API Gateway routes. \\
+\texttt{c2988d4}, \texttt{91f30be} & 11-30 & \texttt{setup.sh} and \texttt{teardown.sh}. \\
+\texttt{56673b5} & 11-30 & Infrastructure contract checks. \\
+\texttt{410e4b7} & 11-30 & Scenario~B script. \\
+\texttt{2d0ba25} & 12-01 & P2: complete synchronous payment flow. \\
+\texttt{fe64004} & 12-02 & P3: asynchronous workers, Scenario~C and revised communication (PR~\#1). \\
+\texttt{9a17516} & 12-02 & P4: client, evidence and report. \\
+\texttt{11f62e0} & 12-02 & Webhook backoff fix. \\
+\texttt{545dac1} & 12-02 & Contracts frozen at v1.0 and translated. \\
+\texttt{61257c7} & 12-02 & ADR-D4-05 with its evidence. \\
+\texttt{ace4926} & 12-02 & Delivery~4 PDF (PR~\#2). \\
+\texttt{6a1dfa7} & 12-02 & Dashboard server; UI and views follow (PR~\#3). \\
+\texttt{17154bc} & 12-02 & P4 execution guide and final report (PR~\#4). \\
+\texttt{c7373f5} & 12-03 & Dashboard translated to English. \\
+\texttt{3afd556} & 12-03 & English documentation for the presentation. \\
+\texttt{ffe83dc} & 12-03 & Final presentation split by member. \\
+\texttt{35fedec} & 12-03 & Diagram generator with the AWS Architecture Icons (PR~\#5). \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\end{document}

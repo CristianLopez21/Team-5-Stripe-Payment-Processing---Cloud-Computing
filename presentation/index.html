@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team 5 — Stripe Payment Processing: Final Presentation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2a2f3a;font-family:Inter,sans-serif;counter-reset:page}
+.wrap{max-width:1200px;margin:0 auto;padding:32px 16px}
+.frame{width:100%;aspect-ratio:16/9;overflow:hidden;position:relative;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.stage{width:1920px;height:1080px;transform-origin:0 0;position:absolute;top:0;left:0}
+.stage section{width:1920px;height:1080px;position:relative;overflow:hidden}
+x-shape{display:block;clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)}
+.notes{color:#d8dce4;font-size:16px;line-height:1.5;margin:12px 4px 40px}
+:root{--ink:#1b2433;--paper:#f5f2ec;--night:#14213a;--snow:#f2efe8;--accent:#5146d8;--accent2:#d9702a;--muted:#5d6675;--card:#ffffff;--line:#d9d3c7}
+h1,h2,h3,p,ul,table{margin:0}
+section{padding:128px 128px 160px;background:var(--paper);color:var(--ink);font-family:Inter,sans-serif;font-size:32px;counter-increment:page;display:flex;flex-direction:column;gap:44px;box-sizing:border-box}
+section.dark{background:var(--night);color:var(--snow)}
+h1{font-family:'Space Grotesk',sans-serif;font-size:96px;font-weight:600;line-height:1.05;letter-spacing:-2px}
+h2{font-family:'Space Grotesk',sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px}
+h3{font-family:'Space Grotesk',sans-serif;font-size:40px;font-weight:600;line-height:1.15}
+.kicker{font-size:28px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--accent)}
+.dark .kicker{color:#a9a3ff}
+.lead{font-size:40px;line-height:1.4;max-width:1500px}
+.muted{color:var(--muted)}
+.dark .muted{color:#b9c0cc}
+.head{display:flex;flex-direction:column;gap:16px}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:32px}
+.cards.two{grid-template-columns:1fr 1fr}
+.cards.four{grid-template-columns:1fr 1fr 1fr 1fr}
+.card{background:var(--card);border-radius:16px;padding:36px;display:flex;flex-direction:column;gap:16px;border-top:6px solid var(--accent);animation:rise 600ms ease-out both;animation-delay:calc(var(--i) * 120ms)}
+.card.warm{border-top-color:var(--accent2)}
+.dark .card{background:#1f2f4d;color:var(--snow)}
+.card .txt{font-size:28px;line-height:1.45}
+.card .num{font-family:'Space Grotesk',sans-serif;font-size:80px;font-weight:600;line-height:1;color:var(--accent)}
+.card.warm .num{color:#b6561a}
+.dark .card .num{color:#a9a3ff}
+.card .lbl{font-size:26px;line-height:1.35;color:var(--muted)}
+.dark .card .lbl{color:#c7cdd8}
+.foot{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;align-items:center}
+.foot p{font-size:24px;color:var(--muted)}
+.dark .foot p{color:#b9c0cc}
+.pg::after{content:counter(page)}
+.pill{font-size:26px;font-weight:600;background:var(--accent);color:#ffffff;padding:8px 22px;border-radius:999px}
+.dark .pill{background:#a9a3ff;color:#14213a}
+table.t{font-size:28px;width:100%;color:var(--ink)}
+.row{display:flex;align-items:center;gap:12px}
+.diagram{display:flex;flex-direction:column;gap:56px;margin-top:40px}
+.node{background:var(--card);border:3px solid var(--accent);border-radius:14px;padding:16px 16px;font-size:26px;white-space:nowrap;font-weight:600;text-align:center;animation:rise 500ms ease-out both;animation-delay:calc(var(--i) * 100ms)}
+.node.data{border-color:#4a5568;background:#ebe6dc}
+.node.queue{border-color:var(--accent2)}
+.arrow{flex-shrink:0;width:36px;height:22px;background:var(--muted)}
+.note{font-size:28px;line-height:1.45}
+.quote{font-family:'Space Grotesk',sans-serif;font-size:60px;font-weight:600;line-height:1.2;max-width:1600px}
+.shot{border-radius:12px;object-fit:contain;background:#ffffff;box-shadow:0 8px 32px rgba(20,33,58,0.18)}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:24px 64px}
+.names p{font-size:32px;line-height:1.3}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.card.mini{padding:24px 28px;gap:8px}
+.card.mini h3{font-size:32px}
+.card.mini .txt{font-size:26px;line-height:1.4}
+
+</style></head><body><div class="wrap">
+<div class="frame"><div class="stage"><section id="cover" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:36px;margin-top:40px">
+<p class="kicker">Cloud Computing · Universidad Distrital Francisco José de Caldas · 2026-III</p>
+<h1>A Stripe-like payment platform,<br>from requirements to a resilient cloud prototype</h1>
+<p class="lead muted">Team 5 · Final presentation · Deliveries 1–4</p>
+</div>
+<div class="names">
+<p><b>Juan Diego Grajales Castillo</b> · 20221020128</p>
+<p><b>Xiomara Salomé Arias Arias</b> · 20222020028</p>
+<p><b>Cristian Santiago Lopez Cadena</b> · 20222020027</p>
+<p><b>Arlo Nicolás Ocampo Gallego</b> · 20221020104</p>
+</div>
+<div class="foot"><p>Team 5 · Stripe Payment Processing</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 1 · speaker notes.</b> Welcome. We are Team 5. All four of us worked on every delivery, from the requirements in Delivery 1 to the prototype in Delivery 4. We split this talk into four parts so each of us presents one block.</p>
+<div class="frame"><div class="stage"><section id="agenda" data-transition="fade">
+<div class="head"><p class="kicker">Agenda</p><h2>The architecture, then the prototype running</h2></div><div class="cards four">
+<div class="card" style="--i:0"><h3>1 · Architecture</h3><p class="txt">The AWS production cell and what Delivery 4 changed in it.<br><br><b>Juan Diego Grajales Castillo</b></p></div>
+<div class="card" style="--i:1"><h3>2 · The prototype</h3><p class="txt">What runs on Floci and the synchronous path of a payment.<br><br><b>Xiomara Salomé Arias Arias</b></p></div>
+<div class="card" style="--i:2"><h3>3 · Events and live demo</h3><p class="txt">Outbox, ledger and webhooks, then the slice running on the dashboard.<br><br><b>Cristian Santiago Lopez Cadena</b></p></div>
+<div class="card warm" style="--i:3"><h3>4 · Failures and verdict</h3><p class="txt">Three failure scenarios and what they prove about the design.<br><br><b>Arlo Nicolás Ocampo Gallego</b></p></div>
+</div>
+<div class="foot"><p>Team 5 · Stripe Payment Processing</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 2 · speaker notes.</b> We have four short parts. Juan Diego presents the architecture, Xiomara the prototype and its synchronous path, Cristian the asynchronous path and the live demo, and Arlo the failure scenarios and our verdict. All four of us worked on every delivery.</p>
+<div class="frame"><div class="stage"><section id="arch" data-transition="fade">
+<div class="head"><p class="kicker">1 · Architecture</p><h2>One AWS cell across three Availability Zones</h2></div><div style="display:flex;gap:48px;align-items:flex-start"><img class="shot" src="../delivery_4/diagrams/revised_architecture.png" alt="Revised production architecture with AWS icons" style="width:969px;height:690px;box-shadow:none"><div style="display:flex;flex-direction:column;gap:24px;flex:1"><div class="card" style="--i:0"><h3>Sized N−1</h3><p class="txt">Any two AZs carry the full peak.</p></div><div class="card" style="--i:1"><h3>Data stays correct</h3><p class="txt">Aurora + RDS Proxy, DynamoDB, MSK and SQS.</p></div><div class="card warm" style="--i:2"><h3>Added by Delivery 4</h3><p class="txt">In orange: ARC zonal shift, client retries, DLQ alarms, FIS game days.</p></div></div></div>
+<div class="foot"><p>Part 1 · Juan Diego Grajales Castillo</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 3 · speaker notes.</b> This is the production design from Delivery 3, revised with what the prototype taught us. One regional cell spans three Availability Zones and is sized so that losing one zone still leaves full peak capacity. The orange boxes are the changes that came out of our failure scenarios.</p>
+<div class="frame"><div class="stage"><section id="mapping" data-transition="fade">
+<div class="head"><p class="kicker">1 · Architecture</p><h2>Same contracts, different runtime</h2></div><div style="display:flex;gap:48px;align-items:flex-start"><img class="shot" src="../delivery_4/diagrams/d3_to_prototype.png" alt="Mapping from the D3 design to the prototype" style="width:1139px;height:690px;box-shadow:none"><div style="display:flex;flex-direction:column;gap:24px;flex:1"><div class="card" style="--i:0"><h3>Why Floci</h3><p class="txt">AWS Academy access was not made available, so the slice runs on the Floci AWS emulator.</p></div><div class="card warm" style="--i:1"><h3>Same rules</h3><p class="txt">API and event contracts, idempotency lease, outbox, dedup by event_id, double entry and HMAC webhooks do not change.</p></div></div></div>
+<div class="foot"><p>Part 1 · Juan Diego Grajales Castillo</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 4 · speaker notes.</b> AWS Academy was not available, so we built the slice on Floci, an emulator of the AWS APIs. Each production component was replaced by one that Floci can run, and every replacement is an ADR. What did not change are the contracts and the correctness rules, which is what we wanted to test.</p>
+<div class="frame"><div class="stage"><section id="slice" data-transition="fade">
+<div class="head"><p class="kicker">2 · The prototype</p><h2>What runs on Floci: 42 Terraform resources</h2></div><div style="display:flex;justify-content:center"><img class="shot" src="../delivery_4/diagrams/prototype_slice.png" alt="Prototype slice on Floci with AWS icons" style="width:1452px;height:655px;box-shadow:none"></div>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 5 · speaker notes.</b> This is exactly what runs on the laptop. setup.sh starts Floci, PostgreSQL and the seller receiver with Docker Compose, then Terraform creates the 42 resources: API Gateway, six Lambda functions, two queues with dead-letter queues, two DynamoDB tables and the EventBridge schedule. Solid arrows are synchronous calls, dashed arrows are messages.</p>
+<div class="frame"><div class="stage"><section id="sync" data-transition="fade">
+<div class="head"><p class="kicker">2 · The prototype</p><h2>Synchronous path: exactly once</h2></div><div style="display:flex;gap:48px;align-items:flex-start"><img class="shot" src="../delivery_4/diagrams/sequence_sync.png" alt="Sequence of the synchronous path" style="width:1089px;height:690px;box-shadow:none"><div style="display:flex;flex-direction:column;gap:24px;flex:1"><div class="card" style="--i:0"><h3>Idempotency lease</h3><p class="txt">DynamoDB reserves the key for 20 s; a replay returns the stored answer, a different body gets 409.</p></div><div class="card warm" style="--i:1"><h3>One transaction</h3><p class="txt">Payment and outbox event commit together; if PostgreSQL is down the API answers 503 with Retry-After.</p></div></div></div>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 6 · speaker notes.</b> A payment arrives with an Idempotency-Key. DynamoDB reserves the key with a 20 second lease, so a retried request never charges twice. The API scores fraud, calls the bank and commits the payment and its event in one transaction, then publishes the event.</p>
+<div class="frame"><div class="stage"><section id="async" data-transition="fade">
+<div class="head"><p class="kicker">3 · Events</p><h2>Asynchronous path: no event lost or doubled</h2></div><div style="display:flex;gap:48px;align-items:flex-start"><img class="shot" src="../delivery_4/diagrams/sequence_async.png" alt="Sequence of the asynchronous path" style="width:1050px;height:690px;box-shadow:none"><div style="display:flex;flex-direction:column;gap:24px;flex:1"><div class="card" style="--i:0"><h3>Ledger</h3><p class="txt">Deduplicates by event_id and writes balanced double-entry journals; a trigger rejects any imbalance.</p></div><div class="card warm" style="--i:1"><h3>Webhooks</h3><p class="txt">Signed with HMAC, retried after 30, 60, 120 and 240 s, then the DLQ and a manual redrive.</p></div></div></div>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 7 · speaker notes.</b> Messages can arrive more than once, so the ledger worker records every event_id it processed and a duplicate never posts money twice. Webhooks are signed and retried with backoff; after five attempts the message goes to a dead-letter queue that we can redrive.</p>
+<div class="frame"><div class="stage"><section id="demo" data-transition="fade">
+<div class="head"><p class="kicker">3 · Live demo</p><h2>The slice running, seen from the dashboard</h2></div><div style="display:flex;gap:48px;align-items:flex-start"><img class="shot" src="../docs/img/01-overview.png" alt="Dashboard overview with the live architecture" style="width:851px;height:690px;box-shadow:none"><div style="display:flex;flex-direction:column;gap:24px;flex:1"><div class="card" style="--i:0"><h3>1 · Create a payment</h3><p class="txt">Send it, resend it with the same key and see Idempotent-Replayed: true.</p></div><div class="card" style="--i:1"><h3>2 · Follow it</h3><p class="txt">Trace tab: payment, outbox, journal, queues, webhook delivery and logs.</p></div><div class="card warm" style="--i:2"><h3>3 · Run the cases</h3><p class="txt">Cases tab: the contract cases against the real API, all green.</p></div></div></div>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 8 · speaker notes.</b> Now the live demo. We create a payment, resend it with the same key to show the replay, follow it end to end in the trace tab and run the contract cases. The counters show one journal and one webhook per payment and empty dead-letter queues.</p>
+<div class="frame"><div class="stage"><section id="failures" data-transition="fade">
+<div class="head"><p class="kicker">4 · Failure scenarios</p><h2>What happened when we broke it on purpose</h2></div><div class="cards">
+<div class="card" style="--i:0"><p class="num">0 errors</p><p class="lbl"><b>A · instance lost.</b> 162/162 requests answered 201; p95 180 ms before, 181 ms after.</p></div><div class="card" style="--i:1"><p class="num">36 s</p><p class="lbl"><b>B · zone lost (simulated).</b> Gap until the first valid answer; RDS Proxy, Aurora failover and ARC close it.</p></div><div class="card warm" style="--i:2"><p class="num">825 = 825</p><p class="lbl"><b>C · database down 199 s.</b> Authorized payments = journals; 0 duplicates, 0 lost events, DLQs empty.</p></div>
+</div><p class="note muted" style="width:1500px">Local measurements on Floci and one host: they show behavior, not AWS latency or capacity.</p>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 9 · speaker notes.</b> We broke the slice three times. Losing an instance was invisible. Losing a zone, which we simulated, left a 36 second gap that the revised design closes. Stopping the database for more than three minutes cost availability but not correctness: every authorized payment has exactly one journal.</p>
+<div class="frame"><div class="stage"><section id="verdict" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:48px;margin-top:80px"><p class="kicker">Conclusion</p><p class="quote">The architecture holds for what matters most in payments: no acknowledged transaction was lost and none was posted twice in any failure scenario.</p><p class="lead muted">Run it yourself: <b>./setup.sh</b>, <b>make demo</b>, <b>make dashboard</b>. The same Terraform can deploy the slice to AWS.</p></div>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 10 · speaker notes.</b> Our verdict: the architecture holds for correctness and data integrity, which is what a payment platform cannot compromise. Everything we showed is reproducible from the repository with three commands.</p>
+<div class="frame"><div class="stage"><section id="thanks" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:40px;margin-top:60px"><h1>Thank you. Questions?</h1>
+<div class="names">
+<p><b>Juan Diego Grajales Castillo</b> · Part 1</p><p><b>Xiomara Salomé Arias Arias</b> · Part 2</p><p><b>Cristian Santiago Lopez Cadena</b> · Part 3</p><p><b>Arlo Nicolás Ocampo Gallego</b> · Part 4</p>
+</div>
+<p class="lead muted">Repository: github.com/CristianLopez21/Team-5-Stripe-Payment-Processing---Cloud-Computing · tag v1.0-final</p></div>
+<div class="foot"><p>Team 5 · Stripe Payment Processing</p><p class="pg"></p></div>
+</section>
+</div></div>
+<p class="notes"><b>Slide 11 · speaker notes.</b> Thank you. We are happy to take questions; each of us can answer about their part, and all of us about the whole project.</p>
+</div>
+<script>
+function fit(){document.querySelectorAll('.frame').forEach(f=>{f.firstElementChild.style.transform='scale('+(f.clientWidth/1920)+')'})}
+addEventListener('resize',fit);fit();
+</script></body></html>

@@ -131,6 +131,12 @@ pre { background: var(--surface-2); padding: 10px; border-radius: 6px; overflow:
 .arch .node.kind-fn rect { fill: var(--surface); stroke: var(--s1); }
 .arch .node.alert rect { stroke: var(--critical); stroke-width: 2; }
 .arch .node { cursor: pointer; }
+/* The generic AWS icons (client, server) are dark ink; lighten them on the dark theme. */
+:root[data-theme="dark"] .arch .ico-client, :root[data-theme="dark"] .arch .ico-server { filter: invert(1); }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .arch .ico-client,
+  :root:where(:not([data-theme="light"])) .arch .ico-server { filter: invert(1); }
+}
 .arch .node:hover rect { stroke-width: 2; }
 .arch text { fill: var(--ink); font-size: 12px; }
 .arch .sub { fill: var(--ink-2); font-size: 11px; }

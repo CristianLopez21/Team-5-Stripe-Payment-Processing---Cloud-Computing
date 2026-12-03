@@ -64,7 +64,7 @@
     "created_at": "2026-12-02T22:09:00.196269+00:00"
   }
 ]
-[17:09:02] Logs de ledger_worker para el pago
+[17:09:02] ledger_worker logs for the payment
 [
   "17:09:00  {\"ts\":\"2026-12-02T22:09:00.220800+00:00\",\"level\":\"INFO\",\"fn\":\"t5-ledger-worker\",\"trace_id\":\"tr_75492c1fe4634510973f4ebab56db9e9\",\"payment_id\":\"pay_01M8WCVHBXWGS9FN811ZW4NDV3\",\"event_id\":\"3a527004-da2b-486c-994a-44fc3c1077e0\",\"msg\":\"Ledger journal posted\",\"ledger_journal_id\":\"jrn_330cb853b8415e57bd9c93f9e2fb670a\",\"event_type\":\"payment.authorized\",\"posted_entries\":2}",
   "17:09:00  {\"ts\":\"2026-12-02T22:09:00.233526+00:00\",\"level\":\"INFO\",\"fn\":\"t5-ledger-worker\",\"trace_id\":\"tr_75492c1fe4634510973f4ebab56db9e9\",\"payment_id\":\"pay_01M8WCVHBXWGS9FN811ZW4NDV3\",\"event_id\":\"3a527004-da2b-486c-994a-44fc3c1077e0\",\"msg\":\"Notification enqueued\",\"ledger_journal_id\":\"jrn_330cb853b8415e57bd9c93f9e2fb670a\"}"
