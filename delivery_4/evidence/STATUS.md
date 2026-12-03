@@ -39,5 +39,6 @@ measurement. The report labels every local value as **[Measured]**.
 - **Webhook retry.** Floci redelivers on the queue's 60 s visibility timeout and does not apply
   the per-message visibility the worker sets, so the local run shows the five attempts and the
   DLQ hand-off but not the exact backoff schedule (covered by unit tests).
-- **Raw outputs** of `chaos-b/` were produced before the scripts were translated and contain
-  Spanish labels; they are kept unchanged as recorded.
+- **Raw outputs** of `chaos-b/`, the saturation status snapshots and the fraud-scoring worker logs were
+  produced before the scripts were translated, so their labels were printed in Spanish. Only those
+  labels were later translated to English; every value, timestamp and count is unchanged.
