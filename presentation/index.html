@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team 5 — Stripe Payment Processing: Final Presentation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#2a2f3a;font-family:Inter,sans-serif;counter-reset:page}
+.wrap{max-width:1200px;margin:0 auto;padding:32px 16px}
+.frame{width:100%;aspect-ratio:16/9;overflow:hidden;position:relative;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.stage{width:1920px;height:1080px;transform-origin:0 0;position:absolute;top:0;left:0}
+.stage section{width:1920px;height:1080px;position:relative;overflow:hidden}
+x-shape{display:block;clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)}
+.notes{color:#d8dce4;font-size:16px;line-height:1.5;margin:12px 4px 40px}
+:root{--ink:#1b2433;--paper:#f5f2ec;--night:#14213a;--snow:#f2efe8;--accent:#5146d8;--accent2:#d9702a;--muted:#5d6675;--card:#ffffff;--line:#d9d3c7}
+h1,h2,h3,p,ul,table{margin:0}
+section{padding:128px 128px 160px;background:var(--paper);color:var(--ink);font-family:Inter,sans-serif;font-size:32px;counter-increment:page;display:flex;flex-direction:column;gap:44px;box-sizing:border-box}
+section.dark{background:var(--night);color:var(--snow)}
+h1{font-family:'Space Grotesk',sans-serif;font-size:96px;font-weight:600;line-height:1.05;letter-spacing:-2px}
+h2{font-family:'Space Grotesk',sans-serif;font-size:72px;font-weight:600;line-height:1.1;letter-spacing:-1px}
+h3{font-family:'Space Grotesk',sans-serif;font-size:40px;font-weight:600;line-height:1.15}
+.kicker{font-size:28px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--accent)}
+.dark .kicker{color:#a9a3ff}
+.lead{font-size:40px;line-height:1.4;max-width:1500px}
+.muted{color:var(--muted)}
+.dark .muted{color:#b9c0cc}
+.head{display:flex;flex-direction:column;gap:16px}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:32px}
+.cards.two{grid-template-columns:1fr 1fr}
+.cards.four{grid-template-columns:1fr 1fr 1fr 1fr}
+.card{background:var(--card);border-radius:16px;padding:36px;display:flex;flex-direction:column;gap:16px;border-top:6px solid var(--accent);animation:rise 600ms ease-out both;animation-delay:calc(var(--i) * 120ms)}
+.card.warm{border-top-color:var(--accent2)}
+.dark .card{background:#1f2f4d;color:var(--snow)}
+.card .txt{font-size:28px;line-height:1.45}
+.card .num{font-family:'Space Grotesk',sans-serif;font-size:80px;font-weight:600;line-height:1;color:var(--accent)}
+.card.warm .num{color:#b6561a}
+.dark .card .num{color:#a9a3ff}
+.card .lbl{font-size:26px;line-height:1.35;color:var(--muted)}
+.dark .card .lbl{color:#c7cdd8}
+.foot{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;align-items:center}
+.foot p{font-size:24px;color:var(--muted)}
+.dark .foot p{color:#b9c0cc}
+.pg::after{content:counter(page)}
+.pill{font-size:26px;font-weight:600;background:var(--accent);color:#ffffff;padding:8px 22px;border-radius:999px}
+.dark .pill{background:#a9a3ff;color:#14213a}
+table.t{font-size:28px;width:100%;color:var(--ink)}
+.row{display:flex;align-items:center;gap:12px}
+.diagram{display:flex;flex-direction:column;gap:56px;margin-top:40px}
+.node{background:var(--card);border:3px solid var(--accent);border-radius:14px;padding:16px 16px;font-size:26px;white-space:nowrap;font-weight:600;text-align:center;animation:rise 500ms ease-out both;animation-delay:calc(var(--i) * 100ms)}
+.node.data{border-color:#4a5568;background:#ebe6dc}
+.node.queue{border-color:var(--accent2)}
+.arrow{flex-shrink:0;width:36px;height:22px;background:var(--muted)}
+.note{font-size:28px;line-height:1.45}
+.quote{font-family:'Space Grotesk',sans-serif;font-size:60px;font-weight:600;line-height:1.2;max-width:1600px}
+.shot{border-radius:12px;object-fit:contain;background:#ffffff;box-shadow:0 8px 32px rgba(20,33,58,0.18)}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:24px 64px}
+.names p{font-size:32px;line-height:1.3}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.card.mini{padding:24px 28px;gap:8px}
+.card.mini h3{font-size:32px}
+.card.mini .txt{font-size:26px;line-height:1.4}
+
+</style></head><body><div class="wrap">
+<div class="frame"><div class="stage"><section id="cover" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:36px;margin-top:40px">
+<p class="kicker">Cloud Computing · Universidad Distrital Francisco José de Caldas · 2026-III</p>
+<h1>A Stripe-like payment platform,<br>from requirements to a resilient cloud prototype</h1>
+<p class="lead muted">Team 5 · Final presentation · Deliveries 1–4</p>
+</div>
+<div class="names">
+<p><b>Juan Diego Grajales Castillo</b> · 20221020128</p>
+<p><b>Xiomara Salomé Arias Arias</b> · 20222020028</p>
+<p><b>Cristian Santiago Lopez Cadena</b> · 20222020027</p>
+<p><b>Arlo Nicolás Ocampo Gallego</b> · 20221020104</p>
+</div>
+<div class="foot"><p>Team 5 · Stripe Payment Processing</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 1 · speaker notes.</b> Welcome. We are Team 5. All four of us worked on every delivery, from the requirements in Delivery 1 to the prototype in Delivery 4. We split this talk into four parts so each of us presents one block.</p><div class="frame"><div class="stage"><section id="agenda" data-transition="fade">
+<div class="head"><p class="kicker">Agenda</p><h2>Four parts, four presenters</h2></div><div class="cards four">
+<div class="card" style="--i:0"><h3>1 · From requirements to cloud</h3><p class="txt">D1 workload and SLA, D2 services, D3 AWS design, and the prototype infrastructure.<br><br><b>Juan Diego Grajales Castillo</b></p></div>
+<div class="card" style="--i:1"><h3>2 · The synchronous path</h3><p class="txt">The UC-01 vertical slice, idempotency, fraud and bank calls, functional cases and Scenario A.<br><br><b>Xiomara Salomé Arias Arias</b></p></div>
+<div class="card" style="--i:2"><h3>3 · The asynchronous path</h3><p class="txt">Outbox, ledger and webhooks, Scenarios B and C, and the revised architecture.<br><br><b>Cristian Santiago Lopez Cadena</b></p></div>
+<div class="card" style="--i:3"><h3>4 · Evidence and verdict</h3><p class="txt">Client, dashboard and live demo, load tests, SLA, costs, lessons and conclusions.<br><br><b>Arlo Nicolás Ocampo Gallego</b></p></div>
+</div>
+<div class="foot"><p>Team 5 · Stripe Payment Processing</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 2 · speaker notes.</b> Here is the plan. Each part takes about five minutes. The split is only for presenting: every member contributed to all four deliveries.</p><div class="frame"><div class="stage"><section id="p1" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:32px;margin-top:120px"><p class="pill" style="align-self:flex-start">Part 1 of 4</p><h1>From requirements to the cloud</h1><p class="lead muted">Deliveries 1, 2 and 3, and how the prototype is provisioned.</p><p class="lead">Presented by <b>Juan Diego Grajales Castillo</b></p></div>
+<div class="foot"><p>Part 1 · Juan Diego Grajales Castillo</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 3 · speaker notes.</b> Part one: where the project comes from and how the prototype infrastructure is built.</p><div class="frame"><div class="stage"><section id="d1" data-transition="fade">
+<div class="head"><p class="kicker">Delivery 1 · Requirements and workload</p><h2>What the platform must sustain</h2></div><div class="cards four">
+<div class="card" style="--i:0"><p class="num">20.83 M</p><p class="lbl">requests per hour, global average (WL-01)</p></div>
+<div class="card" style="--i:1"><p class="num">98.62 M</p><p class="lbl">requests per hour at peak (WL-02)</p></div>
+<div class="card" style="--i:2"><p class="num">&lt; 500 ms</p><p class="lbl">synchronous API latency at p95 (NFR-05)</p></div>
+<div class="card warm" style="--i:3"><p class="num">RPO 0</p><p class="lbl">for acknowledged payments and ledger entries (NFR-07)</p></div>
+</div>
+<p class="note muted">Availability: D1 states 99.99 % (NFR-06) and 99.999 % (WL-05). We adopted <b>99.999 % as the primary target</b> (25.92 s of downtime per month) and 99.99 % as the sensitivity case (259.2 s).</p>
+<div class="foot"><p>Part 1 · Juan Diego Grajales Castillo</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 4 · speaker notes.</b> Delivery 1 fixed the workload and the service objectives. The key numbers are the request rates, the p95 latency limit and zero data loss for acknowledged payments. D1 gave two availability figures, so we chose 99.999 percent as the primary target and kept 99.99 percent as a sensitivity case.</p><div class="frame"><div class="stage"><section id="d2d3" data-transition="fade">
+<div class="head"><p class="kicker">Deliveries 2 and 3 · Architecture</p><h2>Cloud-independent services, then an AWS cell</h2></div><div class="cards two">
+<div class="card" style="--i:0"><h3>D2 · Software architecture</h3><p class="txt">Payment orchestrator, fraud, banking, ledger and notification services. Each owns its data. Event-driven communication with a transactional outbox, idempotency keys, a double-entry ledger, CQRS and orchestrated sagas.</p></div>
+<div class="card warm" style="--i:1"><h3>D3 · AWS architecture</h3><p class="txt">Regional cells over three Availability Zones: ECS Fargate, Aurora PostgreSQL behind RDS Proxy, DynamoDB, MSK and SQS. Sized N−1: two of three AZs carry the full peak. USD 418,921.92 per month initially, USD 6,595,033.10 at 20× growth.</p></div>
+</div>
+<div class="foot"><p>Part 1 · Juan Diego Grajales Castillo</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 5 · speaker notes.</b> Delivery 2 split the system into services with clear data ownership and chose the outbox, idempotency and double-entry ledger patterns. Delivery 3 mapped that design to AWS: a three-AZ cell sized so that losing one zone still leaves full peak capacity, with its monthly cost.</p><div class="frame"><div class="stage"><section id="infra" data-transition="fade">
+<div class="head"><p class="kicker">Delivery 4 · Prototype infrastructure</p><h2>One command builds the whole slice</h2></div><div class="cards">
+<div class="card" style="--i:0"><h3>Terraform as the single source</h3><p class="txt">42 contract resources: API Gateway, six Lambda functions, two SQS queues with DLQs, two DynamoDB tables and an EventBridge schedule. <b>./setup.sh</b> provisions everything; <b>./teardown.sh</b> removes it.</p></div>
+<div class="card warm" style="--i:1"><h3>Floci instead of AWS Academy</h3><p class="txt">AWS Academy access was not made available, so the slice runs on the Floci AWS emulator with a PostgreSQL container. The same Terraform keeps an AWS mode (<b>use_emulator=false</b>), validated with <b>terraform validate</b>.</p></div>
+<div class="card" style="--i:2"><h3>Honest measurements</h3><p class="txt">Every local number is labeled as a local measurement. It shows behavior (correctness, idempotency, recovery), never AWS capacity or latency.</p></div>
+</div>
+<div class="foot"><p>Part 1 · Juan Diego Grajales Castillo</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 6 · speaker notes.</b> For Delivery 4 we built the infrastructure as code. One script brings up the emulator, the database, the receiver and all resources. Because AWS Academy was not available, we ran on Floci. The team reported that the professor approved this. We are careful to present local numbers as local only.</p><div class="frame"><div class="stage"><section id="p2" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:32px;margin-top:120px"><p class="pill" style="align-self:flex-start">Part 2 of 4</p><h1>The synchronous path</h1><p class="lead muted">UC-01 Make a Payment: from the HTTP request to a durable answer.</p><p class="lead">Presented by <b>Xiomara Salomé Arias Arias</b></p></div>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 7 · speaker notes.</b> Part two: the synchronous path of a payment.</p><div class="frame"><div class="stage"><section id="slice" data-transition="fade">
+<div class="head"><p class="kicker">The vertical slice</p><h2>One payment, end to end</h2></div><div class="diagram"><div class="row"><p class="node" style="--i:0">Client</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node" style="--i:1">API Gateway</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node" style="--i:2">λ payment-api</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node" style="--i:3">fraud + bank</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node data" style="--i:4">PostgreSQL<br>payments + outbox</p></div><div class="row"><p class="node" style="--i:0">λ relay</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node queue" style="--i:1">SQS events</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node" style="--i:2">λ ledger</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node queue" style="--i:3">SQS notifications</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node" style="--i:4">λ webhook</p><x-shape kind="arrow-right" class="arrow"></x-shape><p class="node data" style="--i:5">Seller webhook</p></div></div><p class="note muted">DynamoDB keeps idempotency records and webhook deliveries. Both SQS queues have dead-letter queues (maxReceiveCount = 5).</p>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 8 · speaker notes.</b> This is the whole slice. The top row is synchronous: the client calls the API, which scores fraud, calls the simulated bank and writes the payment and its outbox event in one transaction. The bottom row is asynchronous and Cristian will cover it.</p><div class="frame"><div class="stage"><section id="sync" data-transition="fade">
+<div class="head"><p class="kicker">Synchronous path</p><h2>Exactly once, even when the client retries</h2></div><div class="cards">
+<div class="card" style="--i:0"><h3>Idempotency with a lease</h3><p class="txt">Each request carries an Idempotency-Key. DynamoDB reserves it with a 20 s lease. A replay returns the stored answer with Idempotent-Replayed: true; a different body under the same key returns 409.</p></div>
+<div class="card" style="--i:1"><h3>Fraud and bank under a deadline</h3><p class="txt">Fraud scoring returns allow, review or block. The simulated bank approves, declines, errors or times out. A bank timeout leaves the payment pending instead of guessing.</p></div>
+<div class="card warm" style="--i:2"><h3>One transaction</h3><p class="txt">The payment row and its outbox event are committed together in PostgreSQL. If the database is down, the API answers 503 with Retry-After instead of losing the write.</p></div>
+</div>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 9 · speaker notes.</b> Three ideas keep this path safe. The idempotency key with a lease, so a crashed request can be retried safely. Explicit outcomes for fraud and bank, including timeouts. And a single database transaction for the payment and its event.</p><div class="frame"><div class="stage"><section id="cases" data-transition="fade">
+<div class="head"><p class="kicker">Functional cases</p><h2>The contract, checked against the live API</h2></div><table class="t">
+<tr><th style="width:40%">Case</th><th style="width:30%">Expected</th><th>Result</th></tr>
+<tr><td>Approved payment</td><td>201 · authorized</td><td>Pass</td></tr>
+<tr><td>Replay with the same key</td><td>201 · Idempotent-Replayed</td><td>Pass</td></tr>
+<tr><td>Same key, different body</td><td>409 · conflict</td><td>Pass</td></tr>
+<tr><td>Card declined / bank error</td><td>402</td><td>Pass</td></tr>
+<tr><td>Fraud review / fraud block</td><td>201 review · 402 blocked</td><td>Pass</td></tr>
+<tr><td>Bank timeout</td><td>201 · pending</td><td>Pass</td></tr>
+<tr><td>Invalid body / missing key</td><td>400</td><td>Pass</td></tr>
+</table>
+<p class="note muted">The CLI suite runs 8 live scenarios; the dashboard runs 14 cases, including the asynchronous check of the approved payment.</p>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 10 · speaker notes.</b> These are the functional cases of the contract. All of them pass against the running prototype, both from the command-line client and from the dashboard.</p><div class="frame"><div class="stage"><section id="scenA" data-transition="fade">
+<div class="head"><p class="kicker">Scenario A · Instance failure</p><h2>Kill the payment service in the middle of the traffic</h2></div><div class="cards four">
+<div class="card" style="--i:0"><p class="num">162</p><p class="lbl">requests in run 1, all HTTP 201</p></div>
+<div class="card" style="--i:1"><p class="num">0</p><p class="lbl">duplicate idempotency keys or payments stuck in processing</p></div>
+<div class="card" style="--i:2"><p class="num">0.19 s</p><p class="lbl">to the first healthy response after the kill (run 1)</p></div>
+<div class="card warm" style="--i:3"><p class="num">20.7 s</p><p class="lbl">for one interrupted request, recovered after 3 attempts (run 2)</p></div>
+</div>
+<p class="note muted">Local Floci measurements. The client retries with the same Idempotency-Key, so an instance failure becomes a delay, not an error or a duplicate.</p>
+<div class="foot"><p>Part 2 · Xiomara Salomé Arias Arias</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 11 · speaker notes.</b> In Scenario A we killed the payment-api container while traffic was flowing. No final request failed and nothing was duplicated. In the second run one request was caught while its lease was active; it finished after three attempts. That is why we added the lease and the client retry policy.</p><div class="frame"><div class="stage"><section id="p3" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:32px;margin-top:120px"><p class="pill" style="align-self:flex-start">Part 3 of 4</p><h1>The asynchronous path and resilience</h1><p class="lead muted">Outbox, ledger and webhooks, and what happens when a zone or the database fails.</p><p class="lead">Presented by <b>Cristian Santiago Lopez Cadena</b></p></div>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 12 · speaker notes.</b> Part three: the asynchronous path and the failure scenarios B and C.</p><div class="frame"><div class="stage"><section id="async" data-transition="fade">
+<div class="head"><p class="kicker">Asynchronous path</p><h2>At-least-once delivery, exactly-once effects</h2></div><div class="cards">
+<div class="card" style="--i:0"><h3>Outbox relay</h3><p class="txt">The API publishes the event directly; a scheduled relay (every minute) republishes any outbox row that is still unsent, using FOR UPDATE SKIP LOCKED.</p></div>
+<div class="card" style="--i:1"><h3>Ledger worker</h3><p class="txt">Consumes payment events, deduplicates on event_id and writes balanced double-entry journals: debits always equal credits.</p></div>
+<div class="card warm" style="--i:2"><h3>Webhook worker</h3><p class="txt">Signs each delivery with HMAC, retries with backoff of 30, 60, 120 and 240 s, records attempts in DynamoDB and sends failures to a DLQ with manual redrive.</p></div>
+</div>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 13 · speaker notes.</b> The asynchronous path assumes messages can arrive more than once. The relay guarantees that every committed event is published. The ledger deduplicates by event id, so a duplicate message never posts money twice. Webhooks are signed and retried with backoff.</p><div class="frame"><div class="stage"><section id="scenC" data-transition="fade">
+<div class="head"><p class="kicker">Scenario C · Database outage</p><h2>PostgreSQL down for 199.2 seconds under load</h2></div><div class="cards four">
+<div class="card" style="--i:0"><p class="num">47</p><p class="lbl">writes answered 503 + Retry-After instead of being lost</p></div>
+<div class="card" style="--i:1"><p class="num">825 / 825</p><p class="lbl">authorized payments with exactly one ledger journal</p></div>
+<div class="card" style="--i:2"><p class="num">0</p><p class="lbl">duplicate journals and unsent outbox rows after recovery</p></div>
+<div class="card warm" style="--i:3"><p class="num">0</p><p class="lbl">messages in either dead-letter queue</p></div>
+</div>
+<p class="note muted">Local Floci run 20261202-171846. Committed events waited in SQS and drained after recovery: no acknowledged transaction was lost (RPO = 0 locally).</p>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 14 · speaker notes.</b> In Scenario C we stopped the database for over three minutes. The API refused writes cleanly with 503 and Retry-After. Events already committed waited in the queues. After recovery everything drained, with exactly one journal per authorized payment and nothing left behind.</p><div class="frame"><div class="stage"><section id="scenB" data-transition="fade">
+<div class="head"><p class="kicker">Scenario B · Availability Zone failure (simulated)</p><h2>Warm Lambdas killed and the database writer stopped</h2></div><div class="cards four">
+<div class="card" style="--i:0"><p class="num">34.8 s</p><p class="lbl">database unavailable, including restart</p></div>
+<div class="card" style="--i:1"><p class="num">36.0 s</p><p class="lbl">to the first valid response after the fault</p></div>
+<div class="card" style="--i:2"><p class="num">65</p><p class="lbl">probe failures during the fault window</p></div>
+<div class="card warm" style="--i:3"><p class="num">0</p><p class="lbl">failures after recovery (80 probes)</p></div>
+</div>
+<p class="note muted">A local simulation, not an AWS AZ failure: it does not exercise the ALB, ARC or Aurora failover. Those remain design values from D3, to be validated with AWS Fault Injection Service.</p>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 15 · speaker notes.</b> Scenario B approximates losing a zone: we killed all warm Lambdas and stopped the database. The outage window was about 35 seconds and the service recovered fully. We are explicit that this is a local simulation and does not measure AWS failover.</p><div class="frame"><div class="stage"><section id="revised" data-transition="fade">
+<div class="head"><p class="kicker">Revised architecture</p><h2>What the prototype changed in the design</h2></div><div class="cards">
+<div class="card" style="--i:0"><h3>Kept from D3</h3><p class="txt">Three AZs with N−1 capacity, Aurora Multi-AZ behind RDS Proxy, DynamoDB, MSK for the event log and SQS for work queues.</p></div>
+<div class="card warm" style="--i:1"><h3>Added in D4</h3><p class="txt">ARC zonal shift and autoshift, client retries with backoff and Retry-After, the idempotency lease, DLQ depth alarms and monthly FIS game days.</p></div>
+<div class="card" style="--i:2"><h3>Corrected</h3><p class="txt">The webhook retry window: the first version would have dead-lettered a webhook after about 30 s on AWS. ADR-D4-01 to 05 record every prototype substitution.</p></div>
+</div>
+<div class="foot"><p>Part 3 · Cristian Santiago Lopez Cadena</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 16 · speaker notes.</b> The prototype did not change the core of Delivery 3, but it added cheap resilience controls and corrected one real defect: a webhook retry window that was far too short. Every substitution we made for the prototype is recorded as an ADR.</p><div class="frame"><div class="stage"><section id="p4" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:32px;margin-top:120px"><p class="pill" style="align-self:flex-start">Part 4 of 4</p><h1>Evidence and verdict</h1><p class="lead muted">How we measured, what it costs and what we conclude.</p><p class="lead">Presented by <b>Arlo Nicolás Ocampo Gallego</b></p></div>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 17 · speaker notes.</b> Part four: the evidence, the costs and our conclusions.</p><div class="frame"><div class="stage"><section id="tools" data-transition="fade">
+<div class="head"><p class="kicker">Client, tests and dashboard</p><h2>Everything can be run and inspected</h2></div><div style="display:flex;gap:48px;align-items:flex-start">
+<div class="minis" style="display:flex;flex-direction:column;gap:20px;width:640px">
+<div class="card mini" style="--i:0"><h3>Test client</h3><p class="txt">demo.py follows one payment past HTTP 201 to the outbox, the ledger and the webhook.</p></div>
+<div class="card mini" style="--i:1"><h3>Automated tests</h3><p class="txt">Unit tests for both paths and the client, plus a check of the 42 contract resources.</p></div>
+<div class="card mini warm" style="--i:2"><h3>Web dashboard</h3><p class="txt">make dashboard: live architecture, traces, ledger, queues, chaos runs and evidence charts.</p></div>
+</div>
+<img class="shot" src="../docs/img/01-overview.png" alt="Dashboard Overview tab: live architecture with queue and database counters" style="width:976px;height:620px">
+</div>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 18 · speaker notes.</b> We built tools so anyone can reproduce the results. The demo follows a payment all the way to the seller's webhook. The dashboard, shown here, displays the live architecture and lets us run the cases and the chaos scenarios. We will show it live now.</p><div class="frame"><div class="stage"><section id="load" data-transition="fade">
+<div class="head"><p class="kicker">Load tests on one laptop</p><h2>Where the local emulator saturates</h2></div><div style="display:flex;gap:48px;align-items:center">
+<table class="t" style="width:820px">
+<tr><th style="width:30%">Rate</th><th style="width:35%">Result</th><th>p95</th></tr>
+<tr><td>2 req/s</td><td>20/20 OK</td><td>404 ms</td></tr>
+<tr><td>5 req/s</td><td>50/50 OK</td><td>318 ms</td></tr>
+<tr><td>10 req/s</td><td>100/100 OK</td><td>218 ms</td></tr>
+<tr><td>20 req/s</td><td>200/200 OK ×3</td><td>9.9–12.0 s</td></tr>
+<tr><td>40 req/s</td><td>41 % and 98 % errors</td><td>degraded</td></tr>
+</table>
+<p class="note muted" style="width:780px">Up to 10 req/s the slice stays well under 500 ms. At 20 req/s every request succeeds but latency grows; at 40 req/s the single host saturates. These numbers describe the emulator on one machine, not the D3 design, whose capacity comes from N−1 sizing.</p>
+</div>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 19 · speaker notes.</b> Load tests show where our laptop running the emulator saturates, not the limits of the architecture. Up to ten requests per second we are well under the 500 millisecond target; at forty the host saturates.</p><div class="frame"><div class="stage"><section id="sla" data-transition="fade">
+<div class="head"><p class="kicker">Availability budget</p><h2>How much downtime each target allows per month</h2></div><div class="cards four">
+<div class="card" style="--i:0"><p class="num">25.92 s</p><p class="lbl">monthly budget at 99.999 % (primary)</p></div>
+<div class="card" style="--i:1"><p class="num">259.2 s</p><p class="lbl">monthly budget at 99.99 % (sensitivity)</p></div>
+<div class="card warm" style="--i:2"><p class="num">34.8 s</p><p class="lbl">Scenario B outage: 134 % of the 99.999 % budget</p></div>
+<div class="card warm" style="--i:3"><p class="num">199.2 s</p><p class="lbl">Scenario C outage: 77 % of the 99.99 % budget</p></div>
+</div>
+<p class="note muted">One AZ or database failover can exceed the 99.999 % budget on its own. The design meets 99.99 % with margin, and 99.999 % only in months without such an event.</p>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 20 · speaker notes.</b> This is the core of the quantitative analysis. At 99.999 percent we have only about 26 seconds a month. A single zone or database failover can use that up, so we meet 99.99 percent with margin and 99.999 percent only in months without a failover.</p><div class="frame"><div class="stage"><section id="cost" data-transition="fade">
+<div class="head"><p class="kicker">Cost of resilience</p><h2>What the final architecture costs per month</h2></div><table class="t">
+<tr><th style="width:52%">Resilience resource</th><th style="width:24%">Initial (USD)</th><th>20× (USD)</th></tr>
+<tr><td>Aurora Multi-AZ, 2 replicas per cluster</td><td>176,249.74</td><td>2,604,904.26</td></tr>
+<tr><td>RDS Proxy</td><td>22,075.20</td><td>326,266.20</td></tr>
+<tr><td>N−1 compute headroom</td><td>1,629.18</td><td>32,583.55</td></tr>
+<tr><td>ARC zonal shift · client retries</td><td>0.00</td><td>0.00</td></tr>
+<tr><td>AWS FIS game days (monthly)</td><td>18.00</td><td>18.00</td></tr>
+<tr><td><b>Total resilience (share of total)</b></td><td>199,972.12 (47.7 %)</td><td>2,963,772.01 (44.9 %)</td></tr>
+</table>
+<p class="note">Final monthly cost: <b>USD 418,939.92</b> initially and <b>USD 6,595,051.10</b> at 20× growth.</p>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 21 · speaker notes.</b> Almost half of the monthly cost is resilience, mostly the Aurora replicas. That is justified: without a replica a failed writer takes up to ten minutes to rebuild, which breaks both targets. The new controls we added cost only 18 dollars a month.</p><div class="frame"><div class="stage"><section id="lessons" data-transition="fade">
+<div class="head"><p class="kicker">Lessons learned</p><h2>What building the prototype taught us</h2></div><div class="cards two">
+<div class="card" style="--i:0"><h3>An idempotency key needs a lease</h3><p class="txt">A crash between reserving a key and storing the answer would block retries forever. The lease makes retries safe.</p></div>
+<div class="card warm" style="--i:1"><h3>Retry timing comes from the outage</h3><p class="txt">A webhook window of seconds cannot survive a database failover. We derived the backoff from the outage it must survive.</p></div>
+<div class="card" style="--i:2"><h3>Follow the payment past HTTP 201</h3><p class="txt">A 201 is not the end: the demo checks the outbox, the ledger and the webhook.</p></div>
+<div class="card warm" style="--i:3"><h3>Local numbers measure the laptop</h3><p class="txt">The emulator validates behavior; capacity and latency claims stay with the cloud design.</p></div>
+</div>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 22 · speaker notes.</b> Four lessons. Idempotency needs a lease. Retry timing must come from the outage it has to survive. A successful response is not the end of a payment. And local load numbers measure the laptop, not the architecture.</p><div class="frame"><div class="stage"><section id="verdict" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:48px;margin-top:80px"><p class="kicker">Conclusion</p><p class="quote">The architecture holds for what matters most in payments: no acknowledged transaction was lost and none was posted twice in any failure scenario.</p><p class="lead muted">It meets 99.99 % with margin and 99.999 % only in months without a failover. The same Terraform can deploy the slice to AWS to measure production capacity.</p></div>
+<div class="foot"><p>Part 4 · Arlo Nicolás Ocampo Gallego</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 23 · speaker notes.</b> Our verdict: the architecture holds for correctness and data integrity, which is what a payment platform cannot compromise. The availability and capacity claims rest on the Delivery 3 design, and the slice is ready to be measured on AWS.</p><div class="frame"><div class="stage"><section id="thanks" class="dark" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:40px;margin-top:60px"><h1>Thank you. Questions?</h1>
+<div class="names">
+<p><b>Juan Diego Grajales Castillo</b> · Part 1</p><p><b>Xiomara Salomé Arias Arias</b> · Part 2</p><p><b>Cristian Santiago Lopez Cadena</b> · Part 3</p><p><b>Arlo Nicolás Ocampo Gallego</b> · Part 4</p>
+</div>
+<p class="lead muted">Repository: github.com/CristianLopez21/Team-5-Stripe-Payment-Processing---Cloud-Computing · tag v1.0-final</p></div>
+<div class="foot"><p>Team 5 · Stripe Payment Processing</p><p class="pg"></p></div>
+
+</section>
+</div></div>
+<p class="notes"><b>Slide 24 · speaker notes.</b> Thank you. We are happy to take questions; each of us can answer about their part, and all of us about the whole project.</p>
+</div>
+<script>
+function fit(){document.querySelectorAll('.frame').forEach(f=>{f.firstElementChild.style.transform='scale('+(f.clientWidth/1920)+')'})}
+addEventListener('resize',fit);fit();
+</script></body></html>
