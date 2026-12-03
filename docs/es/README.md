@@ -16,6 +16,7 @@ práctica para ejecutar, demostrar y defender el trabajo.
 | 6 | [Dashboard](06-dashboard.md) | Manual de la interfaz web (`make dashboard`), pestaña por pestaña. |
 | 7 | [Guía de demostración y defensa](07-guia-de-defensa.md) | Guion de demo de 10 minutos y preguntas frecuentes con sus respuestas. |
 | 8 | [Guía de ejecución y exposición](08-guia-de-ejecucion-y-exposicion.md) | Preparar el entorno, abrir la consola de Floci y el dashboard, y mostrar un pago en vivo. |
+| 9 | [Demostración en local, paso a paso](09-demo-local.md) | Desde Docker y `setup.sh` hasta el guion de la demo, las pruebas, la carga, los escenarios de falla, el apagado y los problemas frecuentes. |
 
 ## Ruta rápida
 
