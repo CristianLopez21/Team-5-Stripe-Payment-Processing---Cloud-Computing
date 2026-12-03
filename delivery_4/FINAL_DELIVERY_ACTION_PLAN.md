@@ -1,164 +1,108 @@
-# Delivery 4 — Finalization and Submission Action Plan
+# Delivery 4 — Closeout Plan Without AWS Access
 
-This checklist maps the remaining work to the requirements in
-[Delivery_4.pdf](./Delivery_4.pdf). The report and local evidence are substantially
-complete, but the prototype ran in Floci rather than AWS Academy. Treat all Floci
-measurements as local-only; do not present them as AWS results.
+## Confirmed scope and requirement deviation
 
-The current status and known limitations are recorded in
-[evidence/STATUS.md](./evidence/STATUS.md). The report source is in
-[report/](./report/), and the production Learner Lab instructions are in
-[../prototype/README.md](../prototype/README.md).
+Delivery~4 asks the team to deploy the representative payment workflow in AWS Academy
+Learner Lab. This submission will not meet that deployment requirement: the team has no
+AWS or AWS Academy account, and the project was exercised in Floci instead. The team
+reported that the professor approved using Floci in place of Learner Lab. That approval
+does not convert local emulator measurements into AWS results; the report must state the
+deviation, identify the professor approval as team-reported, and distinguish local evidence
+from unvalidated AWS behavior.
 
-## 1. Complete the AWS Academy vertical slice
+El equipo informó que el profesor aprobó el uso de Floci. No hay documento de evidencia
+en el repositorio. Si más adelante se aporta una constancia, se archivará en
+`delivery_4/evidence/` y se actualizará esta línea.
 
-**Requirement:** Delivery 4, pp. 2, 6–7: deploy the representative workflow in AWS
-Academy Learner Lab; provide infrastructure-as-code, setup instructions, a reproducible
-client, and evidence of the complete request-to-worker path.
+The SLA decision is **99.999% as the primary objective** (D1 WL-05, p. 25) and **99.99%
+as the sensitivity case** (D1 NFR-06, p. 24). Keep this choice consistent throughout the
+report.
 
-**Status:** The existing end-to-end prototype and client tests ran against Floci. No AWS
-Academy account was available for that run, so there is no real-AWS deployment evidence.
+## 1. Limitations and mitigations
 
-**Actions**
+### AWS Academy deployment
 
-1. **P1 / deployment owner:** obtain an active Learner Lab account and confirm which
-   services and quotas it permits. Do not copy Floci endpoints or emulator-only settings
-   into the AWS deployment.
-2. Deploy the existing Terraform with `use_emulator=false`, following `prototype/README.md`
-   §7. Record the Terraform output, region, deployed resources, and any limits encountered.
-3. From a clean checkout, follow only the README instructions. Run the setup, client demo,
-   and focused tests. Verify the API response, persisted payment, published event, worker
-   result, and webhook delivery in AWS logs and service state.
-4. Save redacted terminal output and console screenshots under `delivery_4/evidence/`.
-   Exclude credentials, account identifiers that should remain private, and customer data.
-5. If Learner Lab blocks a required resource, record the exact service, error, and
-   workaround or limitation. Do not label the Floci run as satisfying real-AWS validation.
+**Limitation:** No AWS/AWS Academy account is available. The Learner Lab deployment
+requested by Delivery~4 was therefore not performed.
 
-**Exit evidence:** reproducible setup instructions, successful AWS end-to-end output, and
-resource/log evidence tied to the same payment trace.
+**Available substitute evidence:** Floci demo and scenario output, local PostgreSQL and
+worker evidence, client tests, and retained chaos/load-test artifacts under
+`delivery_4/evidence/`.
 
-## 2. Validate the three resilience scenarios in AWS
+**Mitigation and reporting rule:** State the deviation and the team-reported professor
+approval. Label every Floci result `[Measured, local]`; do not call it AWS validation or
+AWS performance. Use D3 architecture values only when cited as `[D3 design]`, and official
+AWS behavior only when verified from a source cited as `[AWS documentation]`. Describe
+unmeasured AWS outcomes as “not measured in this prototype.”
 
-**Requirement:** Delivery 4, pp. 3–5: for A, B, and C, explain detection, failover,
-recovery, data loss/RPO, user impact, and cost-effectiveness. Give mechanisms and measured
-or defensibly estimated timings; do not write only “automatic failover.”
+### Resilience scenarios
 
-### A — One application instance fails
+- **A — application instance failure:** The local Lambda-container termination exercises
+  application recovery and idempotent retry behavior, not production ALB/ECS task
+  replacement. Cite the two separate local runs; leave AWS detection and recovery timing
+  unmeasured.
+- **B — Availability Zone failure:** The Floci event is a local simulation, not an AWS AZ
+  outage. Its 9,495 ms baseline p95 is contaminated by probes falling on the wrong side of
+  the script's failure-phase boundary; retain that caveat and do not use it as a healthy
+  baseline.
+- **C — database unavailability:** The injected local PostgreSQL outage exercises local
+  API/queue recovery only. It does not establish Aurora failover, RDS Proxy behavior, or
+  AWS RPO.
 
-**Current evidence:** A Lambda container was terminated in Floci. Production uses the
-Delivery 3 ECS/Fargate and ALB design, so local restart timings do not establish ALB
-detection or ECS replacement times.
+**Mitigation and reporting rule:** Use the existing run evidence for observed local effects.
+For each AWS-only cell that cannot be supported by D3 or verified official documentation,
+write: “Not covered by the prototype; to be validated with AWS Fault Injection Service /
+a Learner Lab deployment.” Record each such cell in `delivery_4/evidence/STATUS.md`.
 
-**Actions — P2 application owner and P1 infrastructure owner**
+### Saturation testing
 
-1. Exercise one production-equivalent Fargate task failure in an approved test environment.
-2. Capture the task health transition, ALB target health/routing, ECS replacement events,
-   client retries, and request outcomes with correlated timestamps.
-3. Verify idempotency and in-flight request behavior in the database and queue. Report
-   lost/duplicated effects and user-visible errors or retries.
-4. Compare measured detection and recovery against the proposed health-check and retry
-   policies. If AWS testing is unavailable, retain the design mechanism and clearly label
-   timing as unmeasured.
+The authorized local sequence stopped before its third 40 req/s run and the 80 req/s step;
+the warm-up criteria were not met at the higher step. Existing CSVs, logs, Docker stats,
+and status snapshots are retained. They show exploratory local degradation, not a
+reproducible saturation threshold or AWS capacity. Do not start containers or rerun load
+tests without the user's explicit approval. If another local run is approved, isolate it,
+capture before/after `docker stats` and `make status`, and stop and remove only the
+test-created containers when complete.
 
-### B — One Availability Zone is unavailable
+## 2. Future validation plan
 
-**Current evidence:** Scenario B is a local Floci simulation, not an AWS AZ outage. Its
-baseline p95 is explicitly marked contaminated; it is not a healthy baseline.
+These are future experiments, not blockers to finishing this no-AWS submission. Run them
+only if an approved AWS/Learner Lab environment becomes available and the owner authorizes
+the test.
 
-**Actions — P1 infrastructure owner**
+| Scenario | Tool and observations | Success criterion |
+|---|---|---|
+| A — application task failure | Learner Lab deployment; CloudWatch/ECS/ALB events, client timestamps, API and database records. Use an approved task-stop/failure mechanism. | Report detection and recovery durations from correlated timestamps; requests recover according to the agreed retry policy; no duplicate payment or ledger effect; compare measured results with approved D1/SLA targets. |
+| B — AZ impairment | AWS Fault Injection Service or an approved Learner Lab experiment; ARC zonal shift where available; ALB/ECS/Aurora/Proxy/queue events and client probes. | Record the affected services and capacity; verify the D3 N−1 design assumptions against observed behavior; confirm committed-payment integrity and duplicate-free processing; report measured recovery and any unavailable service behavior. |
+| C — database outage | AWS Fault Injection Service or an approved Learner Lab database failover experiment; CloudWatch/RDS events, application logs, queue depth, and before/after data checks. | Measure outage and reconnection times; verify committed records and ledger effects; state observed RPO and rejected/retried writes; compare only with explicitly approved RTO/RPO targets. |
 
-1. Use AWS Fault Injection Service or an approved equivalent game day to exercise only
-   supported failure actions in a disposable, approved environment.
-2. Capture the failure trigger, ARC zonal-shift operator action if applicable, ALB target
-   behavior, ECS capacity in surviving AZs, database/proxy behavior, queue behavior, and
-   recovery/rebalancing.
-3. For each data store, document the configured replication/failover behavior and measured
-   or sourced RPO. Check for duplicate processing, split-brain symptoms, or unprocessed work.
-4. Record event timestamps, requests and errors, degraded capacity, and recovery duration.
-   Keep unsupported AWS-service behaviors labeled “not covered” until tested.
+If a tool or failure action is unavailable in Learner Lab, record the exact limitation rather
+than substituting an unsupported claim. Keep all observations tied to timestamps and a
+correlation/trace identifier.
 
-### C — Database unavailable for 2–5 minutes
+## 3. Remaining closeout work executable without AWS
 
-**Current evidence:** The database outage was injected against local PostgreSQL. It does
-not establish Aurora Multi-AZ failover, RDS Proxy reconnection, or AWS RPO.
+| Owner | Task | Output evidence | Closure criterion |
+|---|---|---|---|
+| P4 | Reconcile the report with Delivery~4 and the approved Floci deviation. Keep all local measurements labeled `[Measured, local]`; retain the 99.999% primary SLA and 99.99% sensitivity case. | Updated report and `evidence/STATUS.md`. | No unsupported AWS claim or unresolved internal marker remains; every required section is present and the deviation is explicit. |
+| P4 | Rebuild and inspect the report after content is stable. Keep LaTeX output outside the repository. | `group5_delivery4.pdf`, compile log, warning/reference counts in `STATUS.md`. | Two-pass `latexmk` succeeds, references resolve, the PDF text contains no internal markers, and layout is reviewed. |
+| P4 | Reconcile scenario tables and the quantitative analysis against retained evidence and D1/D3 sources. | Evidence citations in the report and a requirement-to-section checklist in `STATUS.md`. | Each numerical statement has exactly one applicable provenance label and source; unsupported AWS cells are explicitly limited. |
+| P1 | Review the cloud architecture, D3-derived capacity/topology statements, health-check/retry proposals, RTO/RPO gaps, and cost baseline. | Owner comments or approved corrections recorded in `STATUS.md`; cited D3 files/sections. | All D3 claims are source-backed; unavailable AWS outcomes remain labeled unmeasured. |
+| P2 | Review the application architecture, Scenario A interpretation, and fraud-scoring fallback/fail-open description. | Owner comments or approved corrections; issue draft retained if policy needs a decision. | Fallback is never described as successful scoring, and the policy/risks are accurately stated. |
+| P3 | Review outbox, queues, workers, deduplication, Scenario C interpretation, and communication architecture. | Owner comments or approved corrections recorded in `STATUS.md`. | Local evidence is accurately described and no AWS database/queue behavior is implied. |
+| P1 cost owner | Supply existing D3 calculator exports, itemized assumptions, or other repository-available source data; if unavailable, identify the missing inputs. | Source files/links and calculation notes, or a documented limitation in `STATUS.md`. | Initial and 20x D3 totals are cited; resilience deltas are calculated only when supported, otherwise shown as “not quantified” with the requested inputs and owner. |
+| P4 | Complete repository and submission checks without Git write operations. | Updated README files, report PDF, repository-link field left for the user if not supplied. | Instructions reproduce the documented local workflow; no invented repository URL, tag, or submission receipt appears. |
 
-**Actions — P1 infrastructure owner and P3 data/worker owner**
+**Not an authorized task in this closeout:** Terraform plan/apply, infrastructure setup,
+Docker stack startup, chaos scenarios, saturation tests, Git writes, or creating the final
+tag. Ask the user before any of these operations.
 
-1. In an approved AWS environment, test the planned Aurora failover or an approved
-   database-unavailability experiment for the specified 2–5 minute window.
-2. Capture application connection errors/timeouts, health behavior, RDS Proxy reconnection,
-   in-flight transactions, API responses, queue depth, retries, and recovery timestamps.
-3. Verify committed records and ledger effects before and after recovery; state the observed
-   RPO and whether writes were rejected, retried, or queued.
-4. Report user impact and any manual action. Do not infer Aurora behavior from the local
-   PostgreSQL result.
+## 4. Owner review map
 
-**Cost-effectiveness for A/B/C:** retain the report's 99.999% primary SLA and 99.99%
-sensitivity case. Compare each proposed resilience option against both budgets using
-verified cost inputs and measured or explicitly unmeasured recovery behavior.
+- **P1:** revised cloud architecture and D3 design/cost claims.
+- **P2:** application and fraud-scoring fallback/fail-open statements.
+- **P3:** revised communication architecture and asynchronous recovery claims.
+- **P4:** report consistency, evidence labels, PDF build, and repository instructions.
 
-## 3. Obtain owner validation for the revised architectures
-
-**Requirement:** Delivery 4, pp. 4–5: revise software and cloud architecture, including
-service/data/communication decisions, ADRs, compute sizing, networking, and RTO/RPO gaps.
-
-1. **P2:** review the revised service definitions, idempotency and fallback behavior,
-   synchronous/asynchronous boundaries, and the relevant ADRs. Confirm the fail-open
-   fraud-scoring decision and its risk controls.
-2. **P3:** review the outbox, queues, workers, retry/deduplication behavior, database
-   recovery claims, and the revised communication flow.
-3. **P1:** validate the three-AZ topology, ARC zonal shift, retries, RDS Proxy, health-check
-   tuning, compute sizing, networking, and RTO/RPO gaps against the D3 design and available
-   AWS evidence.
-4. Put owner-approved changes in the corresponding delivery architecture documents and
-   keep unvalidated assumptions visibly identified.
-
-## 4. Close quantitative analysis and cost estimates
-
-**Requirement:** Delivery 4, pp. 5 and 8: consolidate normal, peak, 20×, A/B/C figures;
-show degraded capacity and impact; update initial and 20× monthly costs, including
-resilience deltas.
-
-1. **P1 / D3 cost owner:** provide the itemized Pricing Calculator exports or equivalent
-   documented inputs for initial and 20× workloads, including region, service quantities,
-   and assumptions.
-2. Reconcile the D3 baseline with resources already included in that design (for example
-   Multi-AZ, RDS Proxy, and N−1 headroom). Calculate deltas for each newly adopted change;
-   distinguish included, additional, and not quantifiable resources.
-3. Recalculate both monthly totals and show the cost delta for resilience improvements.
-   The assignment states that Multi-AZ adds 2× instance cost; apply that only to the
-   appropriate documented baseline and resources, not as a blanket multiplier.
-4. Update the report's quantitative table only with D1/D3 sources or measured AWS
-   evidence. Keep Floci p95 values labeled local and do not extrapolate them to production.
-
-## 5. Finish evidence, report, and repository submission
-
-**Requirement:** Delivery 4, pp. 6–7: a single English PDF named
-`group5_delivery4.pdf`, prototype evidence, complete repository instructions, repository
-link, and final tag `v1.0-final`.
-
-1. Add AWS console screenshots and terminal excerpts from the validated deployment, with
-   secrets and sensitive identifiers removed.
-2. Rebuild the PDF after evidence and owner-approved revisions. Check page layout,
-   references, figures, quantitative values, and that no internal TODO/review markers
-   appear in the rendered PDF.
-3. Verify the root and Delivery 4 README instructions from a clean checkout. Confirm the
-   Learner Lab path and report-generation command. Keep generated LaTeX build files outside
-   the repository or covered by an approved ignore rule.
-4. Fill `\repourl{}` with the actual repository URL; do not invent it.
-5. After AWS evidence, cost inputs, and owner reviews are complete, publish the approved
-   final state on the agreed non-`main` branch. Create `v1.0-final` only on the final
-   delivery commit, then submit the PDF through the course platform and prepare each
-   member to defend the whole architecture.
-
-## Known blockers — do not present as completed
-
-- No real AWS Academy deployment or AWS failure-injection results are in the current
-  evidence set.
-- The authorized local saturation sequence stopped before the third 40 req/s run and the
-  80 req/s step; it did not establish a reproducible saturation threshold.
-- AWS recovery timings, RPOs, and service-specific AZ behavior remain unvalidated.
-- The repository has no itemized Pricing Calculator export to calculate resilience deltas.
-- P1/P2/P3 lessons and architecture changes still require the respective owner reviews.
-- `make test-infra` requires the local Floci/PostgreSQL/webhook stack to be available;
-  those containers were left stopped after the prior test sequence.
+The current local evidence and blockers remain tracked in
+[`evidence/STATUS.md`](./evidence/STATUS.md).

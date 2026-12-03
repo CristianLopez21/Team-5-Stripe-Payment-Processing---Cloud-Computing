@@ -42,7 +42,10 @@ Three properties that were design assertions in Delivery~2 are now exercised by 
 \subsection{Theoretical Design (D2/D3) versus the Validated Prototype}
 \begin{center}
 \small
-\begin{tabular}{p{3.4cm}p{5.1cm}p{5.6cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.0cm}
+  >{\raggedright\arraybackslash}p{4.6cm}
+  >{\raggedright\arraybackslash}X}
 \toprule
 Concern & Delivery~2/3 design & Prototype (Floci) \\
 \midrule
@@ -59,7 +62,7 @@ mappings with batch size 10 and partial batch failure reporting. \\
 Ordering & Per-partition ordering in Kafka & No global ordering guarantee from SQS Standard; the
 ledger does not depend on order because dedup and double-entry posting are commutative per event. \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 \subsection{Trade-offs Discovered in Implementation}
@@ -88,7 +91,7 @@ ledger does not depend on order because dedup and double-entry posting are commu
         \texttt{ChangeMessageVisibility} keyed on \texttt{ApproximateReceiveCount}, so a failing
         seller endpoint is retried with increasing spacing rather than hammered.
   \item \textbf{Operational recovery.} A dedicated DLQ redrive helper
-        (\texttt{chaos/redrive\_dlq.py}) moves genuinely stuck messages from a DLQ back to its
+        (\path{chaos/redrive_dlq.py}) moves genuinely stuck messages from a DLQ back to its
         source queue, the portable equivalent of \texttt{aws sqs start-message-move-task}.
 \end{itemize}
 

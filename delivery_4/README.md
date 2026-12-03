@@ -21,6 +21,10 @@ make demo
 not AWS performance or availability claims. For a production-like deployment, see
 `../prototype/README.md` §7 and its Learner Lab instructions (`use_emulator=false`).
 
+For opening the Floci console, running the live payment demo, shutting down the local
+services, and preparing a presentation, see the
+[execution and presentation guide](./GUIA_EJECUCION_Y_EXPOSICION.md).
+
 ## Evidence
 
 `evidence/` contains the Scenario A/B/C records, demo and scenario output, load-test CSVs,

@@ -2,21 +2,72 @@
 \section{Lessons Learned}
 \label{sec:09-lessons-learned}
 
-\subsection{P4}
+\subsection{P1-Related Evidence}
 \begin{itemize}
-  \item The public contract is the executable boundary for client behavior: its replay
-        response preserves the original 201/402 status; API examples and client expectations
-        should follow the contract rather than informal notes.
-  \item The cross-layer demo must verify asynchronous outcomes, not stop at HTTP~201:
-        the evidence confirmed the outbox event, ledger journal, and webhook-delivery
-        record. Environment prerequisites such as the delivery-table name should be
-        generated and checked before creating a payment.
-  \item Load and fault evidence needs warm-up, provenance, and explicit scope: the
-        incomplete 20/40\,req/s steps are only local observations; Scenario~B is a local
-        Lambda/PostgreSQL fault and Scenario~C does not establish Aurora Multi-AZ behavior.
+  \item The demo requires \path{TABLE_WEBHOOK_DELIVERIES} before creating a payment;
+        deployment outputs and client prerequisites should be checked together.
+        Evidence: \path{prototype/client/demo.py} and
+        \path{prototype/tests/p4_client/test_client.py}.
+  \item Scenario~B terminates local Lambda containers and PostgreSQL; it is a local fault
+        simulation, not an Availability Zone failure or ALB/ECS test.
+        Evidence: \path{prototype/chaos/scenario_b.sh} and
+        \path{delivery_4/evidence/chaos-b/20261202-171423/summary.txt}.
+  \item D3's N$-$1 capacity counts remain design inputs: the local stepped-load sequence
+        did not complete its 80\,req/s step or establish a reproducible bottleneck.
+        Evidence: \path{delivery_3/group5_delivery_3.pdf}, Table~51 and Section~3.2;
+        \path{delivery_4/evidence/STATUS.md}.
 \end{itemize}
 
-\subsection{Other Owner Contributions}
-The proposed P1, P2, and P3 lessons remain drafts for their owners to validate and are
-recorded only in \path{delivery_4/evidence/STATUS.md}; they are not attributed to those
-owners as final statements in this report.
+\subsection{P2-Related Evidence}
+\begin{itemize}
+  \item Reusing an idempotency key is necessary when a payment request is retried: Scenario~A
+        Run~2 recovered its interrupted request without duplicate keys or a payment left in
+        \texttt{processing}. Evidence: \path{prototype/src/payment_api/handler.py} and
+        \path{delivery_4/evidence/chaos-a/20261201-171031/summary.txt}.
+  \item One local fraud-scoring timeout applied the configured \texttt{allow} fallback, while
+        warmed invocations returned a scoring result with \path{fallback_used=false};
+        fallback must not be reported as a successful score, and the risk policy remains a
+        product decision. Evidence:
+        \path{delivery_4/evidence/fraud-scoring-fallback-original-payment-api.log},
+        \path{delivery_4/evidence/fraud-scoring-warmup.txt}, and
+        \path{delivery_4/evidence/issue-draft-p2-fraud-fail-open.md}.
+  \item A local PostgreSQL outage produced explicit HTTP~503 outcomes for some synchronous
+        writes; the caller-facing retry and error behavior should remain explicit rather
+        than being described as a successful payment. Evidence:
+        \path{prototype/src/payment_api/handler.py} and
+        \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}.
+\end{itemize}
+
+\subsection{P3-Related Evidence}
+\begin{itemize}
+  \item The transactional outbox provides a durable local handoff for events; after the
+        Scenario~C outage and drain, no unsent outbox rows remained. This is a local result,
+        not an AWS guarantee. Evidence: \path{prototype/src/outbox_relay/handler.py} and
+        \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}.
+  \item Ledger deduplication on \path{event_id} is consistent with the Scenario~C result:
+        825 authorized payments had 825 journals and zero duplicate journals.
+        Evidence: \path{prototype/src/ledger_worker/handler.py} and
+        \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}.
+  \item In the same local outage run, event and notification queues drained and both DLQs
+        remained empty; one outage duration does not establish behavior for every duration
+        or for AWS-managed queues. Evidence:
+        \path{prototype/infrastructure/sqs.tf} and
+        \path{delivery_4/evidence/chaos-c/20261202-171846/queue_depth.csv}.
+\end{itemize}
+
+\subsection{P4}
+\begin{itemize}
+  \item Client behavior should follow the OpenAPI contract, including replay and conflict
+        semantics; the client tests exercise these cases without relying on informal
+        payload assumptions. Evidence: \path{prototype/contracts/openapi.yaml} and
+        \path{prototype/tests/p4_client/test_client.py}.
+  \item A successful HTTP response alone is not the complete demo outcome: the recorded
+        live demo also checked the outbox event, ledger journal, and webhook-delivery
+        record. Evidence: \path{prototype/client/demo.py} and
+        \path{delivery_4/evidence/p4-live-demo.txt}.
+  \item Measurements need their source, sample scope, and percentile method: Scenario~B's
+        p95 formula differs from the load-test client's nearest-rank method, and Floci
+        results describe local behavior only. Evidence:
+        \path{prototype/chaos/scenario_b.sh}, \path{prototype/client/loadtest.py}, and
+        \path{delivery_4/evidence/STATUS.md}.
+\end{itemize}

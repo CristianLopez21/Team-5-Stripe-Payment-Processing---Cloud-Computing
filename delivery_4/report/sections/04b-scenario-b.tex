@@ -5,14 +5,14 @@
 
 \textbf{Production design failure.} An entire Availability Zone of the us-east-1 cell is assumed
 unavailable. Delivery~3 distributes services across three AZs and spreads Aurora writers across
-zones (Sections~4.8 and~5.2.3). The local experiment does not take down an AWS AZ.
+zones (Sections~4.8 and~5.2.3) \textbf{[D3 design]}. The local experiment does not take down an AWS AZ.
 
 \textbf{Requirements in play.} The report uses 99.999\,\% as the primary availability target and
 99.99\,\% as the sensitivity case (Delivery~1, WL-05 p.~25 and NFR-06 p.~24;
 Section~\ref{sec:08-cost-breakdown}). NFR-07 requires RPO\,=\,0 for acknowledged financial
 transactions and ledger entries after a single-AZ failure (Delivery~1, p.~24). Delivery~3 budgets
 each AZ to carry 50\,\% of the regional peak; the surviving two are designed to handle
-16{,}437\,req/s (Sections~3.2 and~9.1).
+16{,}437\,req/s (Sections~3.2 and~9.1) \textbf{[D3 design]}.
 
 \textbf{Local-test limitation.} The Floci experiment terminated six warm Lambda containers and
 stopped a single local PostgreSQL container. It did not emulate independent AZs, ALB/Route~53/
@@ -20,47 +20,61 @@ Global Accelerator, Aurora promotion, or production capacity. Results below appl
 local fault-injection setup.
 
 \subsection{Detection}
-In production, the ALB checks the shallow \texttt{GET /healthz} endpoint every 10\,s, with a
-5\,s timeout and two unhealthy checks; ECS manages Fargate service replacement (Delivery~3,
-Section~7.5). These checks detect an unhealthy task, not necessarily a degraded-but-responsive
+In production, the ALB checks the shallow \texttt{GET /healthz} endpoint at a 10\,s interval, and
+ECS replaces a task after two unhealthy checks (Delivery~3, Section~7.5)
+\textbf{[D3 design]}. These checks detect an unhealthy task, not necessarily a degraded-but-responsive
 AZ. ARC zonal shift is proposed below for that gray-failure case. Neither mechanism was exercised
 by the Floci test.
 
 The local event log marks termination of six warm Lambda containers at \(t=10.2\) s and stopping
 the PostgreSQL writer at \(t=12.9\) s. The harness writes the termination event before executing
 \texttt{docker kill}; it records the baseline/failure boundary only after that command returns
-(\texttt{prototype/chaos/scenario\_b.sh}). Three probes assigned to the summary's 24-request
+(\path{prototype/chaos/scenario_b.sh}). Three probes assigned to the summary's 24-request
 baseline therefore began after the logged fault event: at 10.643\,s and 11.149\,s they returned
 HTTP~000 after 10{,}002/10{,}003\,ms; at 11.654\,s one returned HTTP~503 after 9{,}495\,ms.
-Those are the three highest-latency baseline samples, so the script reports p95 of 9{,}495\,ms.
+Those are the three highest-latency baseline samples, so the script reports p95 of 9{,}495\,ms
+\textbf{[Measured, local]}.
 This baseline includes probes affected during the termination operation and is not a clean healthy
 baseline. Evidence: \texttt{events.log}, \texttt{probe.csv}, and \texttt{summary.txt} under
 \path{delivery_4/evidence/chaos-b/20261202-171423/}; mechanism: \path{prototype/chaos/scenario_b.sh}.
 
+\paragraph{Percentile method note.}
+Scenario~B computes p95 as
+\texttt{sorted(xs)[max(0, int(len(xs) * 0.95) - 1)]}
+(\path{prototype/chaos/scenario_b.sh}). For 24 baseline probes, this selects zero-based index
+21 (the 22nd sorted value), which is 9{,}495\,ms. The load-test client uses nearest-rank,
+\texttt{ceil(0.95 * n) - 1} (\path{prototype/client/loadtest.py}); on the same 24 values it
+selects the 23rd sorted value, 10{,}002\,ms. Thus the reported B p95 follows a different
+percentile method from the load-test summaries; neither method changes the existing measured
+values, and the B baseline remains contaminated by the three late probes.
+
 \subsection{Failover}
 \begin{table}[ht]
-\centering\scriptsize
-\begin{tabular}{p{3.1cm}p{3.5cm}p{7.1cm}}
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{2.8cm}
+  >{\raggedright\arraybackslash}p{3.4cm}
+  X}
 \toprule
 Component & D3 design & Evidence and remaining limit \\
 \midrule
-ALB / ARC zonal shift & Three-AZ ALB; ARC is proposed & Not covered by the prototype; to be validated with AWS Fault Injection Service (AZ convergence and zonal-shift timing). \\
-ECS Fargate & Three-AZ N$-$1 placement & D3 budgets 87 tasks initially and 1,740 at 20$\times$. A lost AZ removes one third of equally distributed tasks; the surviving two are designed for full peak load (Sections~3.2 and~9.1). \\
-Aurora PostgreSQL & Three instances per cluster, one per AZ & D3 targets promotion below 30\,s (Section~5.2.3); actual AWS failover timing is not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-RDS Proxy & Per-cluster endpoint & D3 designs connection pooling across failover (Section~5.2.3); proxy reconnection is not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-DynamoDB & DS-03 and DS-09 & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-SQS / MSK & SQS queues and MSK event log & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-ElastiCache Valkey & DS-05 fraud-feature cache & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-Zonal network services & NAT, endpoints, and firewall distributed by AZ & Not covered by the prototype; to be validated with AWS Fault Injection Service (cross-AZ behavior). \\
-CloudHSM / KMS & Security services in the D3 design & Not covered by the prototype; to be validated with AWS Fault Injection Service (per-AZ recovery). \\
+ALB / ARC zonal shift & Three-AZ ALB \textbf{[D3 design]}; ARC is proposed & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment (AZ convergence and zonal-shift timing). \\
+ECS Fargate & Three-AZ N$-$1 placement & D3 budgets 87 tasks initially and 1,740 at 20$\times$. A lost AZ removes one third of equally distributed tasks; the surviving two are designed for full peak load (Sections~3.2 and~9.1) \textbf{[D3 design]}. \\
+Aurora PostgreSQL & Three instances per cluster, one per AZ & D3 targets promotion below 30\,s (Section~5.2.3) \textbf{[D3 design]}; actual AWS failover timing is not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+RDS Proxy & Per-cluster endpoint & D3 designs connection pooling across failover (Section~5.2.3) \textbf{[D3 design]}; proxy reconnection is not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+DynamoDB & DS-03 and DS-09 & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+SQS / MSK & SQS queues and MSK event log & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+ElastiCache Valkey & DS-05 fraud-feature cache & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+Zonal network services & NAT, endpoints, and firewall distributed by AZ & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment (cross-AZ behavior). \\
+CloudHSM / KMS & Security services in the D3 design & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment (per-AZ recovery). \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{D3 design coverage and local-evidence limits for a single-AZ failure.}
 \label{tab:scenario-b-failover}
 \end{table}
 
 In the local run, PostgreSQL was unavailable for 34.8\,s including restart; the first non-5xx,
-non-timeout response after termination arrived 36.0\,s later. These are local observations from
+non-timeout response after termination arrived 36.0\,s later \textbf{[Measured, local]}. These are local observations from
 the run's \texttt{summary.txt} and \texttt{events.log}, not AWS failover measurements.
 
 \subsection{Recovery}
@@ -75,17 +89,20 @@ messaging-service failover were not tested here.
 \subsection{Data Loss (RPO)}
 \begin{table}[ht]
 \centering\small
-\begin{tabular}{p{4.0cm}p{2.1cm}p{8.0cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.8cm}
+  >{\raggedright\arraybackslash}p{2.1cm}
+  X}
 \toprule
 Store & RPO status & Basis and limitation \\
 \midrule
-Aurora (payments, ledger, \dots) & 0 (D3 objective) & D3's three-AZ storage design is intended to support NFR-07; this prototype does not verify its AWS RPO. \\
-DynamoDB (idempotency, webhooks) & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-SQS & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-MSK Event Log & Not measured & D3 replication and acknowledgment settings were not exercised in this test. \\
-ElastiCache (fraud features) & Not measured & Cache loss tolerance was not tested; it is not the financial system of record in D3. \\
+Aurora (payments, ledger, \dots) & 0 (D3 objective) \textbf{[D3 design]} & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+DynamoDB (idempotency, webhooks) & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+SQS & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment. \\
+MSK Event Log & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment (replication and acknowledgments). \\
+ElastiCache (fraud features) & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service / a Learner Lab deployment (cache-loss tolerance). \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{RPO evidence and limits under a single-AZ failure.}
 \end{table}
 
@@ -96,7 +113,8 @@ production write-path test. Scenario~B used a GET-only probe and did not measure
 consistency after recovery.
 
 \subsection{User Impact}
-The local run recorded 169 probes, with 68 timeouts/5xx overall: 53 HTTP~503 and 15 HTTP~000.
+The local run recorded 169 probes, with 68 timeouts/5xx overall: 53 HTTP~503 and 15 HTTP~000
+\textbf{[Measured, local]}.
 There were 65 failures during the fault phase and zero among the 80 probes after recovery; the
 101 HTTP~404 responses were expected for the nonexistent-payment GET probe. Failure/recovery p95
 values were 10{,}011/56\,ms; the reported 9{,}495\,ms baseline is contaminated as described
@@ -108,7 +126,7 @@ are in \texttt{probe.csv}. The GET-only probe did not measure ledger or webhook 
 \begin{enumerate}
   \item \textbf{ARC zonal shift.} Add an operator-controlled zonal shift procedure for a degraded
         but responsive AZ; validate the routing behavior and runbook with AWS Fault Injection Service.
-  \item \textbf{Health-check tuning.} Evaluate the D3 10\,s interval, 5\,s timeout, and two
+  \item \textbf{Health-check tuning.} Evaluate the D3 10\,s interval and two
         unhealthy checks against false positives in a game day; no new interval or improvement is assumed.
   \item \textbf{Client retries.} Use bounded exponential backoff and jitter for 503/connection
         errors, reusing the original \texttt{Idempotency-Key} and honoring \texttt{Retry-After}.

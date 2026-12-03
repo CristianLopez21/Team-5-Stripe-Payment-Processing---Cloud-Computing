@@ -2,9 +2,15 @@
 \section{Final Quantitative Analysis}
 \label{sec:07-quantitative-analysis}
 
-\small
+\footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{longtable}{p{1.7cm}p{2.25cm}p{2.35cm}p{2.7cm}p{3.4cm}p{2.0cm}}
+\begin{longtable}{
+  >{\raggedright\arraybackslash}p{1.35cm}
+  >{\raggedright\arraybackslash}p{2.25cm}
+  >{\raggedright\arraybackslash}p{1.65cm}
+  >{\raggedright\arraybackslash}p{2.25cm}
+  >{\raggedright\arraybackslash}p{3.3cm}
+  >{\raggedright\arraybackslash}p{3.8cm}}
 \toprule
 Scenario & Req/hour & Instance count & Est. p95 latency & Degraded capacity / user impact & Source \\
 \midrule
@@ -14,67 +20,69 @@ Scenario & Req/hour & Instance count & Est. p95 latency & Degraded capacity / us
 \midrule
 \endhead
 Normal, US-East &
-12,499,200 avg. (D3 cell); D1 global average 20.83 million &
-87 Fargate tasks &
-230--290\,ms design estimate for North America; requirement <500\,ms &
-No designed capacity loss; three-AZ baseline. &
-D1 WL-01, NFR-05; D3 Tables~11, 16 \\
+12,499,200/h cell-average equivalent from 3,472 req/s \textbf{[D3 design]}; D1 global average 20.83 million req/h \textbf{[D1 requirement]} &
+87 Fargate tasks \textbf{[D3 design]} &
+230--290\,ms North America design estimate \textbf{[D3 design]}; NFR-05 limit below 500\,ms \textbf{[D1 requirement]} &
+No designed capacity loss; three-AZ baseline \textbf{[D3 design]}. &
+D1 WL-01, NFR-05; D3 Sections~3.2, 9.1 and Table~16 \\
 \midrule
 Regional peak &
-59,173,200/h equivalent (16,437 req/s); D1 global peak 98,622,000/h equivalent &
-87 Fargate tasks, N$-$1 &
-Production p95 not measured at peak; NFR-05 limit <500\,ms &
-Each AZ budgets half of peak; two surviving AZs are designed to handle full peak. &
-D1 WL-02; D3 Sections~3.2, 9.1 \\
+59,173,200/h equivalent from 16,437 req/s \textbf{[D3 design]}; D1 global peak approximately 98.62 million req/h \textbf{[D1 requirement]} &
+87 Fargate tasks, N$-$1 \textbf{[D3 design]} &
+D3 North America estimate 230--290\,ms \textbf{[D3 design]}; peak p95 not estimated; NFR-05 limit below 500\,ms \textbf{[D1 requirement]} &
+Each AZ budgets half of peak; two surviving AZs are designed to handle full peak \textbf{[D3 design]}. &
+D1 WL-02, NFR-05; D3 Sections~3.2, 9.1 and Table~16 \\
 \midrule
 20$\times$ average / peak &
-249,984,000 avg.; 1,183,464,000/h peak equivalent (D3 cell) &
-1,740 Fargate tasks &
-Not estimated in D3; must meet NFR-05 if adopted &
+249,984,000/h average and 1,183,464,000/h peak equivalents \textbf{[D3 design]} &
+1,740 Fargate tasks \textbf{[D3 design]} &
+Not estimated in D3; NFR-05 remains the requirement if this load is adopted \textbf{[D1 requirement]} &
 20$\times$ D3 design workload; database sharding and other bottlenecks require validation. &
-D3 Section~9.1, Table~46 \\
+D1 NFR-05; D3 Section~9.1, Table~46 \\
 \midrule
 Scenario A, Run 1 &
-14,400/h equivalent (4 req/s configured) &
-N$-$1: one local Lambda container terminated &
-AWS p95 not estimated; local baseline/post-fault 180/181\,ms &
-162 local requests; all final responses HTTP~201; no duplicate keys. &
-Local Sec.~\ref{sec:04a-scenario-a} \\
+14,400/h configured-rate equivalent from 4 req/s \textbf{[Measured, local]} &
+N$-$1 in D3 \textbf{[D3 design]}; one local Lambda container terminated \textbf{[Measured, local]} &
+AWS p95 not estimated; local baseline/post-fault p95 180/181\,ms \textbf{[Measured, local]} &
+162 local requests; all final responses HTTP~201; no duplicate keys \textbf{[Measured, local]}. &
+\path{delivery_4/evidence/chaos-a/20261201-165253/summary.txt}; Sec.~\ref{sec:04a-scenario-a} \\
 \midrule
 Scenario A, Run 2 &
-1,800/h equivalent (0.5 req/s configured) &
-N$-$1: one local Lambda container terminated &
-AWS p95 not estimated; local post-fault p95 3,185\,ms &
-16 local requests; one needed three attempts and 20.666\,s; no final failures. &
-Local Sec.~\ref{sec:04a-scenario-a} \\
+1,800/h configured-rate equivalent from 0.5 req/s \textbf{[Measured, local]} &
+N$-$1 in D3 \textbf{[D3 design]}; one local Lambda container terminated \textbf{[Measured, local]} &
+AWS p95 not estimated; local post-fault p95 3,185\,ms \textbf{[Measured, local]} &
+16 local requests; one needed three attempts and 20.666\,s; no final failures \textbf{[Measured, local]}. &
+\path{delivery_4/evidence/chaos-a/20261201-171031/summary.txt}; Sec.~\ref{sec:04a-scenario-a} \\
 \midrule
 Scenario B &
-7,200/h equivalent (2 probes/s configured) &
-2/3 of three-AZ capacity remains by design &
-AWS p95 not measured; local fault/recovery p95 10,011/56\,ms; 9,495\,ms baseline is contaminated &
-Floci killed six Lambda containers and stopped PostgreSQL; 65/65 fault-phase probes failed. Not an AWS AZ failure. &
-D3 Sections~3.2, 9.1; local Sec.~\ref{sec:04b-scenario-b} \\
+7,200/h configured probe-rate equivalent from 2 probes/s \textbf{[Measured, local]} &
+2/3 of three-AZ capacity remains by design \textbf{[D3 design]} &
+AWS p95 not measured; local fault/recovery p95 10,011/56\,ms and contaminated baseline 9,495\,ms \textbf{[Measured, local]} &
+Floci terminated six Lambda containers and stopped PostgreSQL; 65 fault-phase failures were recorded. Not an AWS AZ failure \textbf{[Measured, local]}. &
+\path{delivery_4/evidence/chaos-b/20261202-171423/summary.txt}; D3 Sections~3.2, 9.1 \\
 \midrule
 Scenario C &
-3 req/s configured (10,800/h equivalent) &
-No compute-instance change &
-AWS p95 not estimated; local outage p95 is not a production estimate &
-Local DB outage produced HTTP~503 writes; committed work drained after recovery with 825 journals and no duplicates. &
-Local Sec.~\ref{sec:04c-scenario-c} \\
+10,800/h configured-rate equivalent from 3 req/s \textbf{[Measured, local]} &
+No compute-instance change \textbf{[Measured, local]} &
+AWS p95 not estimated; no local request-latency p95 reported for this run &
+Local DB outage produced 47 HTTP~503 writes; committed work drained after recovery with 825 journals and no duplicates \textbf{[Measured, local]}. &
+\path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}; Sec.~\ref{sec:04c-scenario-c} \\
 \bottomrule
 \end{longtable}
 \setlength{\tabcolsep}{6pt}
 
 \paragraph{Method and interpretation.}
-The p95 values for production are design estimates or requirements, never extrapolations from
-Floci. D3 Table~16 estimates 230--290\,ms for North America on its planned payment path; D1
-NFR-05 sets a binding limit below 500\,ms. D3 does not provide a measured 20$\times$ p95. Local
-percentiles vary with emulator startup, container scheduling, and host capacity and therefore
-describe only the relative behavior of this prototype. Req/hour figures for a configured rate
-are hourly equivalents, not sustained observations; the 16,437 req/s D3 peak converts to
-59,173,200 req/h and is not asserted to persist for an hour.
+Production p95 values in this table are D3 design estimates or D1 limits, never extrapolations
+from Floci. D3 Table~16 estimates 230--290\,ms for North America on its planned payment path;
+D1 NFR-05 sets a binding limit below 500\,ms. D3 does not provide a measured 20$\times$ p95 or a
+peak-load p95. Floci percentiles vary with emulator startup, container scheduling, and host
+capacity and therefore describe only the relative behavior observed in this local prototype.
+Hourly equivalents for configured test rates are arithmetic conversions, not sustained
+observations: for example, 16,437 req/s converts to 59,173,200 req/h, without asserting that the
+peak lasts an hour.
 
 \paragraph{Cost and SLA context.}
 D3 reports USD~418{,}921.92/month initially and USD~6{,}595{,}033.10/month at 20$\times$
-(Section~8). This report uses 99.999\,\% as the primary SLA (25.92\,s monthly error budget) and
-99.99\,\% as the sensitivity case (259.2\,s); see Section~\ref{sec:08-cost-breakdown}.
+(Section~8) \textbf{[D3 design]}. This report uses 99.999\,\% as the primary SLA
+(25.92\,s monthly error budget) and 99.99\,\% as the sensitivity case (259.2\,s)
+\textbf{[D1 requirement]}; see Section~\ref{sec:08-cost-breakdown}.

@@ -4,47 +4,58 @@
 
 \subsection{Delivery~3 Cost Baseline}
 Delivery~3 reports aggregate monthly AWS Pricing Calculator estimates for its US East
-(N. Virginia) regional cell. These are design estimates, not Floci costs or an independently
-verified invoice.
+(N. Virginia) regional cell \textbf{[D3 estimate]}. These are design estimates, not Floci costs
+or an independently verified invoice.
 
 \begin{center}
 \small
-\begin{tabular}{p{4.0cm}p{4.0cm}p{6.5cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.5cm}
+  >{\raggedright\arraybackslash}p{3.2cm}
+  X}
 \toprule
 Scenario & Monthly cost (USD) & Source \\
 \midrule
-Initial workload & 418,921.92 & D3 README, Section~8; \href{https://calculator.aws/\#/estimate?id=ee2e6c10e112f4131143acb3277d87e005d7ebd7}{Initial Workload estimate} \\
-20$\times$ workload & 6,595,033.10 & D3 README, Section~8; \href{https://calculator.aws/\#/estimate?id=5d3467a190b1abdaa7c3b3aed58cd0dcc69523e8}{20$\times$ Growth estimate} \\
-20$\times$ / initial ratio & 15.74$\times$ & D3 README, Section~8 \\
+Initial workload & 418,921.92 \textbf{[D3 design]} & D3 README, Section~8; D3 Report, Table~61; \href{https://calculator.aws/\#/estimate?id=ee2e6c10e112f4131143acb3277d87e005d7ebd7}{Initial Workload estimate} \\
+20$\times$ workload & 6,595,033.10 \textbf{[D3 design]} & D3 README, Section~8; D3 Report, Table~61; \href{https://calculator.aws/\#/estimate?id=5d3467a190b1abdaa7c3b3aed58cd0dcc69523e8}{20$\times$ Growth estimate} \\
+20$\times$ / initial ratio & 15.74$\times$ \textbf{[D3 design]} & D3 README, Section~8 \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
-D3 states that additional production regions, disaster-recovery resources, and selected
-complementary services are excluded (D3 README, Section~8). No itemized calculator export is
-present in the repository. The aggregate D3 amounts are the final documented baseline totals
-available for the initial and 20$\times$ scenarios; they are not revised all-in totals for
-the additional Delivery~4 options discussed in Subsection~\ref{sec:11-resilience-costs}.
+D3 Report Table~61 provides a monthly cost breakdown by category (compute, databases, caching,
+storage, networking, messaging, monitoring, and security), not by individual resilience
+resource. Tables~51--52 document the compute and Aurora resource assumptions; Figures~10--11
+are calculator screenshots, not machine-readable exports. The repository has no separate
+calculator spreadsheet/export. The two linked calculator estimates render as an interactive
+application, so their detailed line items could not be verified from the repository artifacts.
+D3 also states that additional production regions, disaster-recovery resources, and selected
+complementary services are excluded (D3 README, Section~8). The aggregate D3 amounts remain
+the documented baseline totals for the initial and 20$\times$ scenarios, not revised all-in
+totals for the additional Delivery~4 options in Subsection~\ref{sec:11-resilience-costs}.
 
 \subsection{Availability Budgets and SLA Decision}
 Delivery~1 specifies 99.99\,\% in NFR-06 (p.~24) and 99.999\,\% in WL-05 (p.~25,
 Section~4.1.5). The team decision adopted for this report is \textbf{99.999\,\% as the
 primary target and 99.99\,\% as the sensitivity case}, satisfying the assignment's
-instruction to justify the design against Delivery~1. For a 30-day month, the error budget
+instruction to justify the design against Delivery~1 \textbf{[D1 requirement]}. For a 30-day month, the error budget
 is \(T(1-S)\), where \(T=2{,}592{,}000\) seconds and \(S\) is target availability:
 25.92 seconds at 99.999\,\% and 259.2 seconds at 99.99\,\%. For a 365-day year, the
 corresponding budgets are 5.256 and 52.56 minutes.
 
 \begin{center}
 \small
-\begin{tabular}{p{3.4cm}p{4.4cm}p{4.4cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.1cm}
+  >{\raggedright\arraybackslash}p{5.0cm}
+  X}
 \toprule
 Availability target & Monthly error budget (30 days) & Annual error budget (365 days) \\
 \midrule
-99.999\,\% (primary) & 25.92 s & 5.256 min \\
-99.99\,\% (sensitivity) & 259.2 s (4.32 min) & 52.56 min \\
+99.999\,\% (primary) & 25.92 s \textbf{[D1 requirement]} & 5.256 min \textbf{[D1 requirement]} \\
+99.99\,\% (sensitivity) & 259.2 s (4.32 min) \textbf{[D1 requirement]} & 52.56 min \textbf{[D1 requirement]} \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 \subsection{Illustrative Local Failure-Window Comparison}
@@ -55,14 +66,18 @@ availability or SLA consumption.
 
 \begin{center}
 \small
-\begin{tabular}{p{3.0cm}p{3.0cm}p{4.3cm}p{4.3cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{2.6cm}
+  >{\raggedright\arraybackslash}p{2.6cm}
+  >{\raggedright\arraybackslash}p{4.0cm}
+  X}
 \toprule
 Local run & Elapsed window & Primary 99.999\,\% budget & Sensitivity 99.99\,\% budget \\
 \midrule
-Scenario B & 34.8 s & 134.3\,\% of 25.92 s & 13.4\,\% of 259.2 s \\
-Scenario C & 199.2 s & 768.5\,\% of 25.92 s & 76.9\,\% of 259.2 s \\
+Scenario B & 34.8 s \textbf{[Measured, local]} & 134.3\,\% of 25.92 s & 13.4\,\% of 259.2 s \\
+Scenario C & 199.2 s \textbf{[Measured, local]} & 768.5\,\% of 25.92 s & 76.9\,\% of 259.2 s \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 Scenario~B evidence: \path{delivery_4/evidence/chaos-b/20261202-171423/summary.txt}.
@@ -73,21 +88,29 @@ These comparisons are not AWS failover times or SLA measurements.
 \label{sec:11-resilience-costs}
 \begin{center}
 \small
-\begin{tabular}{p{4.0cm}p{4.6cm}p{5.9cm}}
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{3.0cm}
+  >{\raggedright\arraybackslash}p{5.0cm}
+  X}
 \toprule
 Resource & Relationship to D3 baseline & Incremental cost status \\
 \midrule
-Multi-AZ Aurora & Included in D3 architecture: three instances per cluster across three AZs (Section~5.2.3). & Aggregate estimate does not expose a line item; incremental cost is not separable. \\
-RDS Proxy & Included in D3 architecture per cluster (Section~5.2.3). & Aggregate estimate does not expose a line item; incremental cost is not separable. \\
-N$-$1 compute headroom & Included in D3 sizing method: each AZ supports 50\,\% of peak, for 150\,\% aggregate across three AZs (Section~3.2). & Included in the D3 capacity plan; separate price is not available. \\
-ARC zonal shift & Additional to the D3 design described in this report. & Not quantified: no scenario-specific price calculation or itemized estimate is in the repository. \\
-AWS Fault Injection Service game days & Additional operational validation proposed in Delivery~4. & Not quantified: no experiment cadence, action inventory, or pricing calculation is in the repository. \\
-Provisioned Concurrency & Optional alternative/mitigation for Lambda cold starts, not part of the D3 Fargate production design. & Not quantified: no Lambda workload or pricing calculation is available. \\
+Multi-AZ Aurora & Included in D3 design and database estimate inputs: three nodes per cluster; 54 initial and 681 at 20$\times$ (D3 Sections~5.2.3 and~10.2.2, Table~52) \textbf{[D3 design]}. & Included in the database-category total; no per-cluster or Multi-AZ line item is available, so no standalone increment can be calculated. \\
+RDS Proxy & Included in D3 architecture per cluster (Section~5.2.3) \textbf{[D3 design]}; the available calculator artifacts do not expose a separate Proxy line item. & Not a new Delivery~4 design option, but exact calculator inclusion and price cannot be independently verified; no separate delta is available. \\
+N$-$1 compute headroom & D3 uses 87 initial and 1,740 at 20$\times$ tasks (Table~51) and sizes three AZs for N$-$1 capacity (Sections~3.2 and~9.1) \textbf{[D3 design]}. & Represented in the D3 compute baseline; no separate headroom line item. D3 notes temporary peak, deployment, and recovery capacity may add cost (Section~10.2.1). \\
+ARC zonal shift & Additional proposed control; not included in the documented D3 design \textbf{[Proposed, not measured]}. & Not quantified. P1 must provide the selected ARC configuration, region/use assumptions, and an itemized estimate. \\
+AWS Fault Injection Service game days & Additional operational validation proposed for Delivery~4 \textbf{[Proposed, not measured]}. & Not quantified. P1 must provide the experiment actions, run duration and cadence, target region, and a pricing estimate. \\
+Provisioned Concurrency & Optional Lambda alternative; not part of D3's Fargate production design \textbf{[Proposed, not measured]}. & Not quantified. P1 must provide the Lambda memory, provisioned concurrency, operating hours, request volume, and duration assumptions for an estimate. \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
-The D3 initial and 20$\times$ aggregate amounts therefore remain USD~418{,}921.92/month
-and USD~6{,}595{,}033.10/month, respectively, before unpriced additions. A revised all-in
-total including ARC, game days, or Provisioned Concurrency cannot be calculated from the
-repository. No zero-cost or cost-effectiveness claim is made for those additions.
+The D3 initial and 20$\times$ aggregate amounts therefore remain USD~418{,}921.92/month and
+USD~6{,}595{,}033.10/month \textbf{[D3 design]}, respectively, before unpriced additions.
+No blanket Multi-AZ multiplier is applied: Multi-AZ Aurora and the D3 compute design are
+already represented in the documented baseline assumptions, while their individual costs
+cannot be isolated. A revised all-in total including ARC, game days, or Provisioned Concurrency
+cannot be calculated from the repository. The 99.999\,\% primary budget (25.92\,s/month) and
+99.99\,\% sensitivity budget (259.2\,s/month) provide the availability context
+\textbf{[D1 requirement]}, but cost-effectiveness cannot be concluded without the missing
+resource-level and add-on cost data.

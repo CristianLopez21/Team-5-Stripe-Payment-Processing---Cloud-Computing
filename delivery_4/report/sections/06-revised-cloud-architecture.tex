@@ -3,30 +3,29 @@
 \label{sec:06-revised-cloud-architecture}
 
 \subsection{Revised Production Topology}
-The proposed production topology retains the regional, three-AZ cell from Delivery~3. The
-following diagram shows the payment and durable-event path; it is a design view, not a deployment
-or measurement from the Floci prototype.
+The proposed production topology retains the regional, three-AZ cell from Delivery~3
+\textbf{[D3 design]}. The following diagram shows the payment and durable-event path; it is a
+design view, not a deployment or measurement from the Floci prototype.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \resizebox{0.98\linewidth}{!}{%
 \begin{tikzpicture}[
   box/.style={draw,rounded corners,align=center,minimum width=2.3cm,
     minimum height=0.8cm,font=\small},
   store/.style={box,fill=gray!12},
-  flow/.style={-{Stealth[length=2mm]},thick},
-  node distance=8mm and 10mm
+  flow/.style={-{Stealth[length=2mm]},thick}
 ]
-\node[box] (global) {Route 53 /\\Global entry};
-\node[box,right=of global] (alb) {ALB across\\3 AZs};
-\node[box,right=of alb] (compute) {ECS Fargate\\payment services};
-\node[store,right=of compute] (proxy) {RDS Proxy\\per cluster};
-\node[store,right=of proxy] (aurora) {Aurora PostgreSQL\\Multi-AZ shards};
-\node[box,below=of compute] (msk) {MSK event log};
-\node[box,right=of msk] (workers) {Fargate\\consumers};
-\node[box,left=of msk] (outbox) {MSK Connect /\\Debezium outbox};
-\node[box,above=of alb] (arc) {ARC zonal shift\\operator control};
-\node[box,below=of alb] (sqs) {SQS work queues\\+ DLQs};
+\node[box] (global) at (0,0) {Route 53 /\\Global entry};
+\node[box] (alb) at (3.2,0) {ALB across\\3 AZs};
+\node[box] (compute) at (6.4,0) {ECS Fargate\\payment services};
+\node[store] (proxy) at (9.6,0) {RDS Proxy\\per cluster};
+\node[store] (aurora) at (12.8,0) {Aurora PostgreSQL\\Multi-AZ shards};
+\node[box] (arc) at (3.2,1.55) {ARC zonal shift\\\textnormal{[Proposed, not measured]}};
+\node[box,minimum width=3.5cm] (outbox) at (12.8,-1.65) {MSK Connect /\\Debezium outbox};
+\node[box] (msk) at (12.8,-2.9) {MSK event log};
+\node[box] (workers) at (12.8,-4.15) {Fargate\\consumers};
+\node[box,minimum width=3.5cm] (sqs) at (12.8,-5.4) {SQS work queues\\+ DLQs};
 \draw[flow] (global) -- (alb);
 \draw[flow] (alb) -- (compute);
 \draw[flow] (compute) -- (proxy);
@@ -38,40 +37,44 @@ or measurement from the Floci prototype.
 \draw[flow,dashed] (arc) -- (alb);
 \end{tikzpicture}%
 }
-\caption{Revised D3 production payment and event path; Floci substitutes local Lambda, SQS, and PostgreSQL.}
+\caption{D3 production payment and event path [D3 design]; ARC is a proposed overlay [Proposed, not measured]. Floci substitutes local Lambda, SQS, and PostgreSQL.}
 \label{fig:revised-cloud-architecture}
 \end{figure}
 
 \subsection{Changes Driven by Delivery~4 Findings}
 \begin{center}
-\small
-\begin{tabular}{p{3.0cm}p{5.0cm}p{5.8cm}}
+\footnotesize
+\begin{tabularx}{\linewidth}{
+  >{\raggedright\arraybackslash}p{2.5cm}
+  >{\raggedright\arraybackslash}p{4.2cm}
+  X}
 \toprule
 Area & Revised design decision & Finding and source \\
 \midrule
-Zonal routing & Retain the three-AZ ALB and add an ARC zonal-shift runbook for a degraded but responsive AZ. & Scenario~B is a local container/DB interruption and does not test AZ routing; ARC behavior remains to be validated with AWS Fault Injection Service. \\
-Retries & Bound retries, use exponential backoff/jitter, honor \texttt{Retry-After}, and reuse the idempotency key on retryable errors. & Scenario~A Run~2 had one 20.666\,s request recovered after the 20\,s lease; Scenario~C had transient 503s during DB outage. Local evidence: chaos-A Run~2 and chaos-C Run. \\
-Connection management & Retain RDS Proxy per Aurora cluster; size and monitor pools against task counts and failover reconnection. & D3 already includes RDS Proxy in the design (Section~5.2.3); local prototype uses one PostgreSQL container and does not test proxy behavior. \\
-Health checks & Retain D3's \texttt{/healthz} interval/timeout and two-check threshold initially; tune only after an AWS game day measures detection and false positives. & D3 Section~7.5 defines 10\,s interval, 5\,s timeout and two unhealthy checks. Scenario~B demonstrates that Floci's injection timing is not equivalent to ALB detection. \\
-Compute sizing & Keep D3's 87 initial and 1,740 at 20$\times$ Fargate tasks, placed N$-$1 across three AZs. Use local load results only to plan follow-up measurement, not to scale AWS capacity. & D3 Sections~3.2 and~9.1 specify sizing. Floci recorded 20\,req/s p95 of 9.88--12.05\,s and observed a proliferation of Lambda containers at 40\,req/s, but did not identify a reproducible bottleneck; emulator throughput is not production demand capacity. \\
-Networking & Preserve three-AZ subnets and zonal NAT/endpoints from D3. Re-check IP and connection quotas when compute and database sizing are changed. & D3 Sections~3.6 and~4.6 document task/IP and per-AZ network sizing; no AWS network failure or saturation was measured in this prototype. \\
-Data and recovery & Retain three-instance Aurora clusters, RDS Proxy, and D3's sub-30\,s promotion target as a design target; verify NFR-07 RPO\,=\,0 and RTO with an AWS write-path game day. & D1 NFR-07 p.~24; D3 Section~5.2.3. Scenario~C confirms local outbox/ledger recovery only, not Aurora failover. \\
+Zonal routing & Retain the three-AZ ALB \textbf{[D3 design]}; add an ARC zonal-shift runbook for a degraded but responsive AZ \textbf{[Proposed, not measured]}. & Section~\ref{sec:04b-scenario-b} stopped local Lambda containers and PostgreSQL; it did not test AZ routing, ALB convergence, or ARC. Evidence: \path{delivery_4/evidence/chaos-b/20261202-171423/}. \\
+Retries & Use bounded exponential backoff/jitter, honor \texttt{Retry-After}, and reuse the idempotency key \textbf{[Proposed, not measured]}. & Sections~\ref{sec:04a-scenario-a} and~\ref{sec:04c-scenario-c}: Run~2 had one 20.666\,s request over three attempts; Scenario~C recorded HTTP~503 writes during the local outage \textbf{[Measured, local]}. These runs do not establish an AWS retry policy. \\
+Connection management & Retain one RDS Proxy endpoint per Aurora cluster \textbf{[D3 design]}; validate pool sizing and reconnection behavior during failover \textbf{[Proposed, not measured]}. & Section~\ref{sec:04c-scenario-c} used one PostgreSQL container and did not exercise RDS Proxy; it recovered locally after 199.2\,s \textbf{[Measured, local]}. D3 describes the per-cluster proxy in Section~5.2.3. \\
+Health checks & Keep the D3 ALB \texttt{/healthz} settings: 10\,s interval, 5\,s timeout, and two healthy/unhealthy checks \textbf{[D3 design]}; tune only after AWS validation \textbf{[Proposed, not measured]}. & Section~\ref{sec:04b-scenario-b} did not exercise ALB/ECS checks; its local fault-injection boundary is not an ALB detection measurement. Source: D3 Section~7.5; local evidence: \path{delivery_4/evidence/chaos-b/20261202-171423/}. \\
+Compute sizing & Retain D3's 87 initial and 1,740 at 20$\times$ Fargate tasks and its three-AZ N$-$1 capacity method \textbf{[D3 design]}. Do not scale AWS from the local load run. & D3 Sections~3.2 and~9.1 specify sizing. The local stepped-load evidence shows degradation at 40\,req/s, but no reproducible bottleneck and no 80\,req/s result \textbf{[Measured, local]}; Section~\ref{sec:03-prototype-evidence}. Sections~\ref{sec:04a-scenario-a}--\ref{sec:04c-scenario-c} do not validate production capacity. \\
+Networking & Retain D3's three-AZ subnets, zonal NAT, and endpoints \textbf{[D3 design]}; re-check IP and connection quotas after any sizing change \textbf{[Proposed, not measured]}. & D3 Sections~3.6 and~4.6 document network sizing. Sections~\ref{sec:04a-scenario-a}--\ref{sec:04c-scenario-c} did not test an AWS network failure; the local load run did not identify a network bottleneck. \\
+Data, RTO, and RPO & Retain D3's three-instance Aurora clusters and below-30\,s promotion target \textbf{[D3 design]}; validate the NFR-07 zero-RPO requirement and recovery time with an AWS write-path game day \textbf{[Proposed, not measured]}. & Section~\ref{sec:04c-scenario-c} recovered the local outbox/ledger path after a 199.2\,s database interruption, with no duplicate journals or unsent outbox rows \textbf{[Measured, local]}; this does not establish Aurora failover, AWS RTO, or RPO. Sources: D1 NFR-07 p.~24; D3 Section~5.2.3; \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}. \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
 \subsection{Capacity, RTO, and RPO Gaps}
 D3 provisions each AZ to carry half of the regional peak, so the three-AZ cell is sized at
-150\,\% of peak and two surviving AZs retain full peak capacity (D3, Section~3.2). D3's
-initial and 20$\times$ task counts are 87 and 1,740 (D3, Sections~3.2 and~9.1). For data,
-D3 specifies three Aurora instances per cluster and a below-30\,s failover target
-(Section~5.2.3); this target is not an AWS guarantee or a Delivery~4 measurement. NFR-07's
-zero-RPO requirement applies to acknowledged financial records (Delivery~1, p.~24), but
-the Floci test cannot certify the production quorum, cross-service idempotency recovery, or
-the effect of a regional failure. These RTO/RPO properties remain subject to AWS testing.
+150\,\% of peak and two surviving AZs retain full peak capacity \textbf{[D3 design, Section~3.2]}.
+D3's initial and 20$\times$ task counts are 87 and 1,740 \textbf{[D3 design, Sections~3.2 and~9.1]}.
+For data, D3 specifies three Aurora instances per cluster and a below-30\,s failover target
+\textbf{[D3 design, Section~5.2.3]}; this target is not an AWS guarantee or a Delivery~4
+measurement. NFR-07 requires zero RPO for acknowledged financial records
+\textbf{[D1 requirement, p.~24]}. The Floci test cannot certify the production quorum,
+cross-service idempotency recovery, or the effect of a regional failure; validating AWS RTO/RPO
+remains \textbf{[Proposed, not measured]}.
 
 The local stepped-load run recorded severe latency and errors at 40\,req/s; the prototype
-services stopped before the 80\,req/s step. The run did not identify a reproducible host or
-service bottleneck and does not change D3 production sizing. See
+services stopped before the 80\,req/s step \textbf{[Measured, local]}. The run did not identify
+a reproducible host or service bottleneck and does not change D3 production sizing. See
 Section~\ref{sec:03-prototype-evidence} and
 \path{delivery_4/evidence/saturation-20261202-1929/}.

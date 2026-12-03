@@ -4,7 +4,7 @@
 
 \textbf{Failure.} The primary relational database becomes unreachable for 2--5 minutes,
 modeling an Aurora Multi-AZ failover, a maintenance window, or a network partition. The local
-experiment runs \texttt{prototype/chaos/scenario\_c.sh}, which stops the \texttt{t5-postgres}
+experiment runs \path{prototype/chaos/scenario_c.sh}, which stops the \texttt{t5-postgres}
 container (\texttt{DOWN\_S}, default 180\,s) while moderate \texttt{POST /v1/payments} load is
 running, then restarts it and drains the backlog.
 
@@ -13,31 +13,31 @@ primary availability target and 99.99\,\% as the sensitivity case (Delivery~1, W
 NFR-06 p.~24; budgets in Section~\ref{sec:08-cost-breakdown}). Delivery~4 requires
 cost-effectiveness to be justified against Delivery~1 (assignment pp.~4, 8). NFR-07 requires
 \textbf{RPO = 0} for acknowledged financial transactions on a single-AZ failure. Figures below
-are marked \textbf{[Measured]} (local prototype) or \textbf{[D3 design]}; no local number is
+are marked \textbf{[Measured, local]} or \textbf{[D3 design]}; no local number is
 treated as an AWS SLA.
 
 \subsection{Detection}
 Each service that touches PostgreSQL opens connections through the shared helper
-\texttt{common/db.py}, which configures a 2\,s connection timeout
-\textbf{[prototype configuration; \texttt{prototype/src/common/db.py}]}. Detection therefore
+\path{common/db.py}, which configures a 2\,s connection timeout
+\textbf{[prototype configuration; \path{prototype/src/common/db.py}]}. Detection therefore
 happens on the first query after the outage begins; the exact per-request detection latency was
 not separately measured in this run.
 \begin{itemize}
   \item \textbf{Synchronous path (\texttt{t5-payment-api}, P2).} A failed connection or a driver
         error inside the payment transaction raises \texttt{DatabaseUnavailableError}; the API
         maps database unavailability to HTTP~503 with \texttt{Retry-After}
-        \textbf{[prototype code; \texttt{prototype/src/payment\_api/handler.py}]}. No precise
+        \textbf{[prototype code; \path{prototype/src/payment_api/handler.py}]}. No precise
         detection-time claim is made from the final-outcome CSV.
   \item \textbf{Outbox relay (\texttt{t5-outbox-relay}, P3).} The scheduled run cannot open its
         transaction, logs the failure, and exits with an error \textbf{[prototype implementation;
-        \texttt{prototype/src/outbox\_relay/handler.py}]}. The configured EventBridge schedule is
-        \texttt{rate(1 minute)} \textbf{[configuration; \texttt{prototype/infrastructure/events.tf}]};
+        \path{prototype/src/outbox_relay/handler.py}]}. The configured EventBridge schedule is
+        \texttt{rate(1 minute)} \textbf{[configuration; \path{prototype/infrastructure/events.tf}]};
         this C run did not measure a scheduled retry interval.
   \item \textbf{Ledger worker (\texttt{t5-ledger-worker}, P3).} Each SQS message whose transaction
         cannot reach PostgreSQL is reported in \texttt{batchItemFailures} and returns to the queue
-        \textbf{[prototype implementation; \texttt{prototype/src/ledger\_worker/handler.py}]};
+        \textbf{[prototype implementation; \path{prototype/src/ledger_worker/handler.py}]};
         the configured visibility timeout is 60\,s
-        \textbf{[configuration; \texttt{prototype/infrastructure/sqs.tf}]}.
+        \textbf{[configuration; \path{prototype/infrastructure/sqs.tf}]}.
 \end{itemize}
 In the Delivery~3 production design, detection is reinforced by the CloudWatch database
 connection and latency alarms and the ECS task health checks of Section~7
@@ -48,46 +48,48 @@ not re-measured here.
 The prototype runs a single PostgreSQL container, so there is no automatic failover: the
 database is simply unavailable until it restarts, which is the deliberately pessimistic case for
 Scenario~C (ADR-D4-02). In run \texttt{20261202-171846}, PostgreSQL was unavailable for 199.2\,s,
-including container restart \textbf{[Measured; see
+including container restart \textbf{[Measured, local; see
 \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}]}.
 
 In production, DS-02 (payments) and DS-04 (ledger) are designed as Aurora PostgreSQL clusters
 with one writer and readers sharing a six-copy, three-AZ storage volume
-\textbf{[D3 design, Section~5.2]}. The sub-30\,s promotion value is a D3 design target, not a
+\textbf{[D3 design, Section~5.2]}. The sub-30\,s promotion value is a D3 design target
+\textbf{[D3 design]}, not a
 guaranteed or locally measured AWS failover interval. The local 199.2\,s container restart is
 not evidence for the production promotion duration; it requires validation in AWS.
 
 \subsection{Recovery}
 When PostgreSQL returns, recovery is automatic and requires no operator action:
 \begin{itemize}
-  \item \textbf{Reconnection.} \texttt{common/db.py} caches a connection and validates it with
+  \item \textbf{Reconnection.} \path{common/db.py} caches a connection and validates it with
         \texttt{SELECT 1} before reuse; a failed connection is discarded
-        \textbf{[prototype implementation; \texttt{prototype/src/common/db.py}]}.
+        \textbf{[prototype implementation; \path{prototype/src/common/db.py}]}.
         Reconnection on the next invocation is implementation behavior, not a separately timed
         recovery measurement.
   \item \textbf{Backlog drain --- outbox.} Payments that committed just before the outage but
         whose direct SQS publish failed remain as rows with \texttt{sent\_at IS NULL}. The next
         relay run claims them with \texttt{FOR UPDATE SKIP LOCKED} and publishes them, so the
-        relay can publish them \textbf{[prototype implementation; \texttt{prototype/src/outbox\_relay/handler.py}]};
+        relay can publish them \textbf{[prototype implementation; \path{prototype/src/outbox_relay/handler.py}]};
         this run measured zero unsent outbox rows after drain, as cited below.
   \item \textbf{Backlog drain --- SQS.} Messages that failed during the outage became visible
         again after the 60\,s timeout; once the ledger worker can reach PostgreSQL they are
         consumed and deduplicated on \texttt{event\_id}
-        \textbf{[prototype implementation; \texttt{prototype/src/ledger\_worker/handler.py}]};
+        \textbf{[prototype implementation; \path{prototype/src/ledger_worker/handler.py}]};
         the run-specific drain and deduplication invariants are cited below.
 \end{itemize}
 In run \texttt{20261202-171846}, the event and notification queues drained to zero, both DLQs
 remained empty, there were 825 authorized payments and 825 journals, and there were zero duplicate
-journals and zero unsent outbox rows \textbf{[Measured; see
+journals and zero unsent outbox rows \textbf{[Measured, local; see
 \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt} and
-\texttt{queue\_depth.csv}]}. In production, RDS Proxy sits in front of each store
+\path{queue_depth.csv}]}. In production, RDS Proxy sits in front of each store
 (Section~5), holds a warm connection pool, queues client connections during the failover, and
-re-points them at the new writer, which avoids a reconnection storm from many Fargate tasks
-\textbf{[D3 design]}.
+re-points them at the new writer, which is intended to reduce a reconnection storm from many
+Fargate tasks \textbf{[D3 design]}. Scenario~C did not exercise RDS Proxy or measure its effect.
 
 \subsection{Data Loss (RPO)}
 The local run recorded 825 authorized payments and 825 ledger journals after recovery; duplicate
-ledger journals: 0; unsent outbox rows after drain: 0; both DLQs: 0. These run-specific values are
+ledger journals: 0; unsent outbox rows after drain: 0; both DLQs: 0
+\textbf{[Measured, local]}. These run-specific values are
 from \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}.
 This supports the tested local recovery invariant; it is not a general proof of zero data loss in
 production. The atomic payment/outbox transaction and idempotent retry behavior are implemented
@@ -95,7 +97,9 @@ in the prototype; the 825-payment result is the measured check for this run.
 
 For production, D3 describes Aurora writes as persisted across four of six copies in three AZs;
 the architecture uses this as its RPO~0 design basis
-\textbf{[D3 design, Section~5.2]}. Scenario~C does not test that AWS storage quorum. DynamoDB
+\textbf{[D3 design, Section~5.2]}. Scenario~C does not test that AWS storage quorum. AWS RPO
+and quorum behavior are not covered by the prototype; they require validation with AWS Fault
+Injection Service / a Learner Lab deployment. DynamoDB
 availability and reconciliation of its idempotency records were not directly sampled by this
 run; those production behaviors remain outside the prototype's evidence.
 
@@ -105,31 +109,32 @@ During the outage the user-facing effect is bounded and explicit, never silent l
   \item \textbf{Synchronous writes} of \texttt{UC-01} returned final HTTP~503 for 47 requests in the
         run; 837 requests ended in HTTP~201/402 and one ended in HTTP~409. The test recorded 61
         requests with retries. These are final request outcomes, not a fraction of AWS uptime
-        \textbf{[Measured; see
+        \textbf{[Measured, local; see
         \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt} and
-        \texttt{requests.csv}]}.
+        \path{requests.csv}]}.
   \item \textbf{Already-committed asynchronous work} (ledger posting and webhook delivery) is
         \emph{queued}, not rejected: the payment-events queue peaked at 297 visible messages in the
         sampled recovery window and drained to zero by the final sample; the notifications queue
         also ended at zero. No duplicate journals or unsent outbox rows remained
-        \textbf{[Measured; see
+        \textbf{[Measured, local; see
         \path{delivery_4/evidence/chaos-c/20261202-171846/queue_depth.csv} and
-        \texttt{summary.txt}]}.
+        \path{summary.txt}]}.
   \item \textbf{DLQ.} The event and notification DLQ depths remained zero in the recorded samples
-        for this 199.2\,s local database outage \textbf{[Measured; see
+        for this 199.2\,s local database outage \textbf{[Measured, local; see
         \path{delivery_4/evidence/chaos-c/20261202-171846/queue_depth.csv}]}. This run does not
         establish behavior for every outage up to five minutes.
 \end{itemize}
 The retained evidence under \path{delivery_4/evidence/chaos-c/20261202-171846/}
-(\texttt{requests.csv}, \texttt{queue\_depth.csv}, \texttt{events.log}, \texttt{summary.txt})
+(\path{requests.csv}, \path{queue_depth.csv}, \path{events.log}, \path{summary.txt})
 records final HTTP codes, queue/DLQ depth per sample, and post-recovery invariants.
 
 \subsection{Proposed Architecture Changes}
 \begin{enumerate}
   \item \textbf{RDS Proxy in front of DS-02 and DS-04 (production).} It pools and multiplexes
-        database connections, so a fleet of Fargate tasks does not open a connection storm against
-        the promoted writer, and it shortens the application-visible failover. It is already in
-        the Delivery~3 design; Scenario~C confirms its value.
+        database connections, so the D3 design intends to reduce connection storms against
+        the promoted writer and application-visible reconnection time. It is already in
+        the Delivery~3 design. Its effect on failover and connection recovery was not measured
+        in Scenario~C and remains to be validated in AWS.
   \item \textbf{Client and worker retries with exponential backoff and jitter}, always reusing the
         \texttt{Idempotency-Key}, so a failover does not turn into a synchronized retry spike.
   \item \textbf{Tune the SQS backpressure knobs to the outage envelope.} Keep the 60\,s visibility

@@ -8,26 +8,35 @@ payment creation and GET/404 behavior, same-key replay and changed-body conflict
 internal-call token outcomes, all eight client scenarios, bounded load generation, and
 reuse of the same idempotency key after HTTP 503. The verified command is:
 
-\begin{verbatim}
+\begin{lstlisting}
 cd prototype
 client/.venv/bin/python -m unittest discover -s tests/p4_client -v
-\end{verbatim}
+\end{lstlisting}
 
 The suite passed seven tests. This demonstrates client and mock behavior only; it is not
 evidence of database, queue, worker, or production performance.
 The eight scenario outcomes from the ephemeral mock run are preserved in
 \path{delivery_4/evidence/p4-mock-scenarios.txt}.
 
-\subsection{Existing Scenario A Measurement}
-The repository includes prior Scenario~A evidence at
+\subsection{Scenario A Runs}
+\textbf{Run 1 (20261201-165253).} The repository includes local evidence at
 \path{delivery_4/evidence/chaos-a/20261201-165253/summary.txt}. That local run reports
 162 requests, zero failed final responses, a 180\,ms baseline p95, a 181\,ms p95 after
 container termination, a first healthy response 0.19\,s after termination, and zero
 duplicate idempotency keys in PostgreSQL. These values describe that specific Floci
 prototype run and must not be interpreted as AWS behavior.
 
+\textbf{Run 2 (20261201-171031).} This separate 0.5\,req/s run completed 16 requests; one
+interrupted request required three attempts and 20.666\,s, the post-termination p95 was
+3{,}185\,ms, and the first healthy response arrived 4.30\,s after termination. The two
+runs used different rates, termination timing, and sample sizes, so their p95 values are
+not a before/after comparison. Run~1 supplies the clean pre-failure baseline; Run~2 captures
+a request interrupted while the idempotency lease was active. Evidence:
+\path{delivery_4/evidence/chaos-a/20261201-171031/summary.txt}. Both are [Measured, local].
+
 \subsection{Live Floci Integration}
-The eight real-system scenarios passed against Floci: approved (201), same-key replay
+The eight real-system scenarios from \path{prototype/client/scenarios.py} passed against
+Floci: approved (201), same-key replay
 (201), changed-body conflict (409), card decline (402), fraud review (201), fraud block
 (402), bank timeout (201), and request validation (400). Their console output is
 preserved in \path{delivery_4/evidence/p4-live-scenarios.txt}.
@@ -38,7 +47,7 @@ ledger journal, matching ledger-worker logs, and a webhook delivery with status
 \texttt{delivered} and receiver HTTP~200. The full output is preserved in
 \path{delivery_4/evidence/p4-live-demo.txt}. This run used the locally documented
 table name as a command-only \texttt{TABLE\_WEBHOOK\_DELIVERIES} override because the
-generated \texttt{.env\_generated} predated the setup fix. \texttt{setup.sh} now writes
+generated \path{.env_generated} predated the setup fix. \texttt{setup.sh} now writes
 the variable, and a subsequent unmodified \texttt{make demo} also passed after setup
 regenerated the file; that separate output is in
 \path{delivery_4/evidence/p4-live-demo-after-setup.txt}. The first response displayed
@@ -49,60 +58,54 @@ fallback, not successful scoring. The matching \texttt{payment\_api} log records
 timeout while invoking \texttt{fraud-scoring} and application of the documented fallback
 policy; the timeout cause is not inferred here.
 
-\begin{quote}\small
-\texttt{PASS approved: HTTP 201}\\
-\texttt{PASS same-key replay: HTTP 201}\\
-\texttt{PASS changed body conflict: HTTP 409}\\
-\texttt{PASS card declined: HTTP 402}\\
-\texttt{PASS fraud review: HTTP 201}\\
-\texttt{PASS fraud block: HTTP 402}\\
-\texttt{PASS bank timeout: HTTP 201}\\
-\texttt{PASS request validation: HTTP 400}
-\end{quote}
-Excerpt from \path{delivery_4/evidence/p4-live-scenarios.txt}. The payment ID values
-are omitted here; the full output remains in the evidence file.
+\paragraph{Scenario client output.}
+\begin{lstlisting}
+PASS approved: HTTP 201
+PASS same-key replay: HTTP 201
+PASS changed body conflict: HTTP 409
+PASS fraud review: HTTP 201
+\end{lstlisting}
+Excerpt from \path{delivery_4/evidence/p4-live-scenarios.txt}; payment IDs and other
+run-specific identifiers are omitted.
 
-\begin{quote}\small
-\begin{verbatim}
-[17:08:59] POST /v1/payments — HTTP 201
+\paragraph{Demo output.}
+\begin{lstlisting}
+POST /v1/payments - HTTP 201
 "status": "authorized",
-"fallback_used": false,
-...
-"msg": "Ledger journal posted"
-...
-"status": {"S": "delivered"}
-"last_status_code": {"N": "200"}
-\end{verbatim}
-\end{quote}
-Selected lines reproduced from \path{delivery_4/evidence/p4-live-demo.txt};
-ellipses indicate omitted output. The complete response, trace IDs, and webhook record
-are preserved in that file.
+"fallback_used": true
+GET /v1/payments/<id> - HTTP 200
+\end{lstlisting}
+Excerpt from \path{delivery_4/evidence/p4-live-demo-after-setup.txt}, produced by
+\path{prototype/client/demo.py}. The 201 response
+used the configured fraud fallback; it is not evidence of a successful fraud score.
+No credentials are included in these excerpts.
 
 \subsection{Local Load Measurement}
 A 10-request run at a configured rate of 1 request/s completed with 10/10 valid
 responses (HTTP~201), zero errors, and nearest-rank p50/p95/p99 latencies of
-178.717/235.659/235.659\,ms. The CSV is preserved in
+178.717/\allowbreak 235.659/\allowbreak 235.659\,ms [Measured, local]. The CSV is preserved in
 \path{delivery_4/evidence/loadtest-20261202-170634.csv}.
 
 After explicit concurrency-matched warm-up, the step-up runs completed 20/20, 50/50,
 and 100/100 HTTP~201 responses at configured rates of 2, 5, and 10 requests/s, with
 zero errors. Their nearest-rank p50/p95/p99 latencies were respectively
-193.696/403.860/487.621\,ms, 188.757/317.570/367.927\,ms, and
-179.968/217.574/231.004\,ms. The CSVs are
-\texttt{loadtest-20261202-175926.csv},
-\texttt{loadtest-20261202-180029.csv}, and
-\texttt{loadtest-20261202-180230.csv}; corresponding summaries and warm-up outputs are
+193.696/\allowbreak 403.860/\allowbreak 487.621\,ms,
+188.757/\allowbreak 317.570/\allowbreak 367.927\,ms, and
+179.968/\allowbreak 217.574/\allowbreak 231.004\,ms [Measured, local]. The CSVs are
+\path{delivery_4/evidence/loadtest-20261202-175926.csv},
+\path{delivery_4/evidence/loadtest-20261202-180029.csv}, and
+\path{delivery_4/evidence/loadtest-20261202-180230.csv}; corresponding summaries and warm-up outputs are
 also in \path{delivery_4/evidence/}.
 
 An initial 2 requests/s trial without concurrency-matched warm-up is retained as
 exploratory evidence: it had 20/20 successful responses but p95 4{,}004.305\,ms, with
-the first two calls taking 4{,}453.868\,ms and 4{,}004.305\,ms. The cause is not
+the first two calls taking 4{,}453.868\,ms and 4{,}004.305\,ms [Measured, local]. The cause is not
 attributed; the warmed trial was repeated and reported separately. No saturation was
 observed through the authorized 10 requests/s cap, so this is not a measurement of
-laptop maximum capacity or AWS performance.
+laptop maximum capacity or AWS performance [Measured, local].
 
 \paragraph{Authorized saturation steps.}
-The later authorized 20/40/80\,req/s investigation generated local Floci traffic, but it
+The original authorized 20/40/80\,req/s investigation generated local Floci traffic, but it
 did not complete the required warmed three-run protocol. At 20\,req/s, three 10-second
 runs each completed 200/200 HTTP~201 responses; their p95 latencies were 12{,}047,
 10{,}621, and 9{,}882\,ms. The preceding 20\,req/s warm-up itself had 16/20 failures,
@@ -112,7 +115,7 @@ completed 235/400 requests successfully (41.25\,\% failed); a second completed 7
 requested three runs completed. The 40\,req/s warm-up returned 40/40 successful responses
 but had p50 21{,}115\,ms, so it did not demonstrate a stable warmed baseline.
 
-The required 80\,req/s step and third 40\,req/s run were not run: the Floci, PostgreSQL,
+All results in this paragraph are [Measured, local]. The required 80\,req/s step and third 40\,req/s run were not run: the Floci, PostgreSQL,
 and webhook-receiver containers stopped during the test window (Docker exit 137; Docker
 reported \texttt{OOMKilled=false}). The initiating cause is not established. Docker
 stats snapshots recorded 109 and 123 Floci Lambda containers at the two 40\,req/s
@@ -124,24 +127,43 @@ or laptop maximum. They are exploratory local evidence, not AWS capacity data. R
 logs, Docker stats, and \texttt{make status} snapshots are in
 \path{delivery_4/evidence/saturation-20261202-1929/}.
 
-\begin{figure}[ht]
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.88\linewidth]{../evidence/figures/load-latency.png}
-\caption{Local Floci latency percentiles by configured load. Values include failed requests and are not AWS measurements.}
+\includegraphics[width=0.92\linewidth]{../evidence/figures/load-latency.png}
+\caption{Nearest-rank p95 by configured load [Measured, local]. All recorded request latencies, including failed requests, are included; this is not AWS performance.}
 \label{fig:load-latency}
 \end{figure}
-The plotted 2\,req/s point aggregates the exploratory un-warmed CSV and the warmed rerun;
-the warmed p95 is reported separately above.
+The figure uses only the explicitly listed, provenance-verified CSVs in
+\path{delivery_4/evidence/figures/plot_latency.py}. The 2\,req/s point uses the warmed
+run; the exploratory un-warmed run is described above but excluded from the plot.
+The 20\,req/s range covers three recorded runs and the 40\,req/s range covers two.
+The 80\,req/s evidence and the later files with unverified invocation provenance are
+excluded. The plot reports each CSV's nearest-rank p95; repeated-load markers show the
+median and min--max range across available runs [Measured, local].
 
-\begin{figure}[ht]
+\begin{figure}[!htbp]
 \centering
 \IfFileExists{../evidence/screenshots/floci-console.png}
-  {\includegraphics[width=0.9\linewidth]{../evidence/screenshots/floci-console.png}}
-  {\fbox{\parbox{0.85\linewidth}{\centering Floci console screenshot not supplied. Add it as\\
-  \path{delivery_4/evidence/screenshots/floci-console.png}.}}}
-\caption{Floci console evidence (optional screenshot supplied by the team).}
-\label{fig:floci-console}
+  {\includegraphics[width=0.82\linewidth]{../evidence/screenshots/floci-console.png}}
+  {\fbox{\parbox[c][1.1cm][c]{0.78\linewidth}{\centering Screenshot not supplied: floci-console.png}}}
+\par\medskip
+\IfFileExists{../evidence/screenshots/payment-response.png}
+  {\includegraphics[width=0.82\linewidth]{../evidence/screenshots/payment-response.png}}
+  {\fbox{\parbox[c][1.1cm][c]{0.78\linewidth}{\centering Screenshot not supplied: payment-response.png}}}
+\par\medskip
+\IfFileExists{../evidence/screenshots/webhook-delivery.png}
+  {\includegraphics[width=0.82\linewidth]{../evidence/screenshots/webhook-delivery.png}}
+  {\fbox{\parbox[c][1.1cm][c]{0.78\linewidth}{\centering Screenshot not supplied: webhook-delivery.png}}}
+\caption{Optional Floci console and end-to-end screenshot evidence when supplied.}
+\label{fig:floci-screenshots}
 \end{figure}
+Expected files:
+\begin{itemize}
+\item \path{delivery_4/evidence/screenshots/floci-console.png}
+\item \path{delivery_4/evidence/screenshots/payment-response.png}
+\item \path{delivery_4/evidence/screenshots/webhook-delivery.png}
+\end{itemize}
+They are optional; missing files render as placeholders and do not break compilation.
 
 \subsection{Local Resilience Scenarios B and C}
 Scenario~B killed six warm Lambda containers and stopped PostgreSQL. The run recorded
@@ -152,6 +174,7 @@ response arrived 36.0\,s after the fault, PostgreSQL was unavailable for 34.8\,s
 the SQS/DynamoDB regional checks returned HTTP~200. The 101 HTTP~404 responses are
 expected for the script's nonexistent-payment GET probe. Evidence is under
 \path{delivery_4/evidence/chaos-b/20261202-171423/}.
+These are [Measured, local] results.
 
 Scenario~C kept PostgreSQL unavailable for 199.2\,s including restart. The run recorded
 885 requests, of which 837 ended in HTTP~201/402; 61 were retried. It produced 825
@@ -159,4 +182,4 @@ authorized payments and 825 ledger journals, with zero duplicate journals, zero 
 outbox rows, and empty event/notification DLQs. The event queue drained to zero and all
 script invariants passed. Evidence is under
 \path{delivery_4/evidence/chaos-c/20261202-171846/}. These results describe the
-local prototype and do not validate AWS Multi-AZ performance.
+local prototype [Measured, local] and do not validate AWS Multi-AZ performance.

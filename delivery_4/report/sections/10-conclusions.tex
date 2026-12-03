@@ -2,24 +2,38 @@
 \section{Conclusions}
 \label{sec:10-conclusions}
 
-The architecture holds for the contract and recovery properties exercised in the local
-vertical slice: idempotent payment creation, transactional outbox publication,
-at-least-once processing with ledger deduplication, and signed webhook delivery. The P4
-contract suite passed against its mock; eight live API scenarios and the end-to-end Floci
-demo passed. The local Scenario~A runs returned no final failures, and Scenario~C recovered
-the recorded ledger/outbox invariants after its database outage.
+The answer to the assignment question---\emph{does the proposed architecture hold under the
+specified workload and failure conditions?}---is \emph{partially supported, but not
+demonstrated end to end in AWS}. In the local Floci vertical slice, the recorded demo
+verified a payment, its outbox event, a ledger journal, and a delivered webhook
+\textbf{[Measured, local]} (\path{delivery_4/evidence/p4-live-demo.txt}). Scenario~A
+recovered the interrupted request without duplicate idempotency keys, and Scenario~C
+recovered with one journal per authorized payment, no duplicate journals, and no unsent
+outbox rows \textbf{[Measured, local]}
+(\path{delivery_4/evidence/chaos-a/20261201-171031/summary.txt};
+\path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}). These results support
+the tested local idempotency, outbox, deduplication, and recovery properties; they do not
+prove equivalent AWS behavior.
 
-The answer to whether the architecture holds under the specified workload and failure
-conditions is therefore \emph{partly supported, not yet demonstrated end to end}. D3
-provides a three-AZ, N$-$1 production design and capacity plan; the local prototype does
-not reproduce that AWS topology. Local stepped load showed high latency at 20\,req/s and
-severe errors at 40\,req/s, while the required 80\,req/s step could not be completed after
-the local services stopped. This is evidence of local prototype saturation/degradation,
-not evidence that the D3 AWS design fails or succeeds at its target workload.
+Delivery~3 specifies a three-AZ N$-$1 production design, while the local prototype does
+not reproduce that topology \textbf{[D3 design]}
+(\path{delivery_3/group5_delivery_3.pdf}, Sections~3.2 and~9.1). ALB/ECS replacement
+times, Aurora failover time, AWS RPO, production p95, and an AWS saturation threshold were
+not measured. The local stepped-load sequence degraded at 40\,req/s and stopped before
+the 80\,req/s step; this does not establish whether the D3 production design succeeds or
+fails at its specified workload \textbf{[Measured, local]}
+(\path{delivery_4/evidence/STATUS.md}). The incremental cost of ARC, game days, and
+Provisioned Concurrency is also not quantified, so no cost-effectiveness conclusion is
+drawn.
 
-The D3 initial and 20$\times$ cost estimates remain design estimates. The team's SLA
-decision is 99.999\,\% primary and 99.99\,\% sensitivity, but AWS availability, RTO/RPO,
-production p95, and the incremental cost of additional resilience options remain
-unvalidated. The architecture is a defensible design supported by local functional and
-recovery evidence; production capacity and failure claims require AWS deployment and
-game-day validation.
+The report adopts 99.999\,\% as the primary availability objective (D1, WL-05, p.~25) and
+99.99\,\% as the sensitivity case (D1, NFR-06, p.~24). Their 30-day error budgets are
+25.92\,s and
+259.2\,s, respectively; the local outage windows are illustrative comparisons, not AWS
+SLA consumption. No AWS or AWS Academy account was provided or will be available for this
+delivery; the professor approved Floci as the substitute. Production validation is
+therefore future work requiring an externally provisioned AWS environment, measured
+ALB/ECS/Aurora recovery and write-path RPO, a completed workload test, and itemized
+resilience pricing. The scenario tools, observations, and success criteria are specified
+in the Future validation plan in
+\path{delivery_4/FINAL_DELIVERY_ACTION_PLAN.md}, Section~2.
