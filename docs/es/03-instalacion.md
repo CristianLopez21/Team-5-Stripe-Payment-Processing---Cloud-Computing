@@ -23,15 +23,7 @@ cd prototype
 
 Tarda unos 2-3 minutos la primera vez (descarga imágenes) y ~1 minuto después. Hace, en orden:
 
-```mermaid
-flowchart LR
-    s1["1 · revisa<br/>dependencias"] --> s2["2 · docker compose up<br/>Floci · PostgreSQL · receptor"]
-    s2 --> s3["3 · aplica<br/>schema.sql"]
-    s3 --> s4["4 · empaqueta<br/>src/* → build/*.zip"]
-    s4 --> s5["5 · terraform apply<br/>42 recursos"]
-    s5 --> s6["6 · escribe<br/>.env.generated"]
-    s6 --> s7["7 · smoke test<br/>GET → 404"]
-```
+![Lo que hace setup.sh](../../delivery_4/diagrams/setup_pipeline.es.png)
 
 Al final verás:
 

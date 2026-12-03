@@ -27,15 +27,7 @@ Open `http://127.0.0.1:8090`. For another port: `DASHBOARD_PORT=9000 make dashbo
 
 ## 6.2 How it works inside
 
-```mermaid
-flowchart LR
-    NAV["Browser<br/>static/index.html · app.js · charts.js"] -->|"fetch /api/*"| SRV["dashboard/server.py<br/>127.0.0.1:8090"]
-    SRV -->|"POST/GET /v1/payments"| APIGW["API Gateway (Floci)"]
-    SRV -->|"SQS · DynamoDB · CloudWatch Logs · Lambda Invoke"| FLOCI["Floci :4566"]
-    SRV -->|"docker exec t5-postgres psql"| PG[("PostgreSQL")]
-    SRV -->|"subprocess (fixed list)"| JOBS["demo · scenarios · tests<br/>chaos A/B/C · loadtest · relay · redrive"]
-    SRV -->|"read-only"| EV["delivery_4/evidence/<br/>prototype/build/dashboard/"]
-```
+![How the dashboard works inside](../../delivery_4/diagrams/dashboard_architecture.png)
 
 | Endpoint | Purpose |
 |---|---|

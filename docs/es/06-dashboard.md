@@ -26,15 +26,7 @@ con `Ctrl+C` (si hay un trabajo corriendo, también lo detiene).
 
 ## 6.2 Cómo funciona por dentro
 
-```mermaid
-flowchart LR
-    NAV["Navegador<br/>static/index.html · app.js · charts.js"] -->|"fetch /api/*"| SRV["dashboard/server.py<br/>127.0.0.1:8090"]
-    SRV -->|"POST/GET /v1/payments"| APIGW["API Gateway (Floci)"]
-    SRV -->|"SQS · DynamoDB · CloudWatch Logs · Lambda Invoke"| FLOCI["Floci :4566"]
-    SRV -->|"docker exec t5-postgres psql"| PG[("PostgreSQL")]
-    SRV -->|"subprocess (lista fija)"| JOBS["demo · scenarios · tests<br/>chaos A/B/C · loadtest · relay · redrive"]
-    SRV -->|"solo lectura"| EV["delivery_4/evidence/<br/>prototype/build/dashboard/"]
-```
+![Cómo funciona el dashboard por dentro](../../delivery_4/diagrams/dashboard_architecture.es.png)
 
 | Endpoint | Para qué |
 |---|---|

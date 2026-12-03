@@ -62,61 +62,15 @@ Ideas clave de D2 que el prototipo conserva:
 
 Celda regional de us-east-1 (60 % del tráfico). La de eu-west-1 es idéntica.
 
-```mermaid
-flowchart TB
-    R53["Route 53 · CloudFront · WAF"] --> ALB
-    subgraph CELL["Celda us-east-1 · 3 zonas de disponibilidad"]
-        ALB["ALB (3 AZ) + ARC zonal shift (D4)"]
-        subgraph PVPC["VPC de plataforma"]
-            ECS["ECS Fargate ARM64<br/>orquestador · fraude · ledger · workers<br/>87 → 834 tareas · N−1 por AZ"]
-            PROXY["RDS Proxy"]
-            AUR[("Aurora PostgreSQL<br/>writer + 2 réplicas por cluster<br/>pagos y ledger fragmentados")]
-            DDB[("DynamoDB<br/>idempotencia · webhooks")]
-            MSK[["MSK (Kafka) + MSK Connect / Debezium"]]
-            SQS[["SQS + DLQ"]]
-            CACHE[("ElastiCache Valkey")]
-        end
-        subgraph CVPC["VPC CDE (PCI DSS)"]
-            TOK["Tokenización · Token Vault · CloudHSM"]
-            NGW["Network Gateway → Direct Connect / VPN"]
-        end
-    end
-    ALB --> ECS
-    ECS --> PROXY --> AUR
-    ECS --> DDB
-    ECS --> CACHE
-    AUR -. CDC .-> MSK --> ECS
-    ECS --> SQS
-    ECS --> TOK
-    ECS --> NGW
-```
+![Celda us-east-1 revisada (diseño de la Entrega 3 con los cambios de la Entrega 4 en naranja)](../../delivery_4/diagrams/revised_architecture.es.png)
+
+La imagen muestra el camino de pagos y eventos de la celda. El diseño completo de D3 también tiene ElastiCache (Valkey), una VPC CDE separada para PCI DSS (tokenización, token vault, CloudHSM) y un gateway de red sobre Direct Connect/VPN; ECS Fargate corre en ARM64 y escala de 87 a 834 tareas con N−1 por AZ.
 
 El diagrama oficial de D3 está en [`delivery_3/diagrams/aws_architecture.png`](../../delivery_3/diagrams/aws_architecture.png).
 
 ## 2.3 Del diseño de D3 al prototipo
 
-```mermaid
-flowchart LR
-    subgraph D3["Producción (D3)"]
-        a1["ALB + ECS Fargate"]
-        a2["Aurora fragmentado + RDS Proxy"]
-        a3["MSK (Kafka)"]
-        a4["Debezium CDC"]
-        a5["Reintentos de webhooks 72 h"]
-    end
-    subgraph D4["Prototipo (D4, Floci)"]
-        b1["API Gateway + Lambda"]
-        b2["1 PostgreSQL 16"]
-        b3["SQS + DLQ"]
-        b4["Lambda outbox-relay cada 1 min"]
-        b5["5 intentos · 30-60-120-240 s · DLQ"]
-    end
-    a1 -- ADR-D4-01 --> b1
-    a2 -- ADR-D4-02 --> b2
-    a3 -- ADR-D4-03 --> b3
-    a4 -- ADR-D4-04 --> b4
-    a5 -- ADR-D4-05 --> b5
-```
+![Cómo se reemplazó cada componente de D3 en el prototipo](../../delivery_4/diagrams/d3_to_prototype.es.png)
 
 Lo que **no** cambia entre producción y prototipo: contratos de API y eventos, idempotencia con
 lease, outbox en la misma transacción, deduplicación por `event_id`, partida doble verificada
@@ -129,26 +83,7 @@ regiones y Kafka.
 
 42 recursos creados por Terraform (`prototype/infrastructure/`):
 
-```mermaid
-flowchart LR
-    C(["Cliente<br/>curl · client/ · dashboard"]) -->|"POST /v1/payments<br/>Idempotency-Key"| APIGW["API Gateway REST<br/>t5api · stage dev"]
-    APIGW --> PAPI["λ t5-payment-api"]
-    PAPI -->|"reserva con lease 20 s"| IDEM[("DynamoDB<br/>t5-idempotency<br/>TTL 24 h")]
-    PAPI -->|"timeout 0.3 s"| FR["λ t5-fraud-scoring"]
-    PAPI -->|"timeout 3 s"| BK["λ t5-bank-sim"]
-    PAPI -->|"1 transacción:<br/>payments + outbox"| PG[("PostgreSQL 16<br/>t5-postgres")]
-    PAPI -.->|"publicación directa"| QE[["SQS t5-payment-events"]]
-    EB["EventBridge<br/>rate(1 minute)"] --> RELAY["λ t5-outbox-relay"]
-    PG -.->|"filas sin sent_at"| RELAY -.-> QE
-    QE -.-> LW["λ t5-ledger-worker"]
-    LW -->|"asiento + processed_events"| PG
-    LW -.-> QN[["SQS t5-notifications"]]
-    QN -.-> WW["λ t5-webhook-worker"]
-    WW -->|"POST + Stripe-Signature"| RCV["Receptor del vendedor<br/>:8080"]
-    WW --> WD[("DynamoDB<br/>t5-webhook-deliveries")]
-    QE -.->|"5 recepciones fallidas"| DLQ1[["t5-payment-events-dlq"]]
-    QN -.->|"5 recepciones fallidas"| DLQ2[["t5-notifications-dlq"]]
-```
+![El prototipo desplegado sobre Floci](../../delivery_4/diagrams/prototype_slice.es.png)
 
 | Recurso | Nombre | Detalle |
 |---|---|---|
@@ -163,39 +98,7 @@ Los nombres exactos están en [`prototype/contracts/resources.md`](../../prototy
 
 ## 2.5 Secuencia de un pago (camino síncrono)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant C as Cliente
-    participant A as API Gateway
-    participant P as payment-api
-    participant D as DynamoDB idempotency
-    participant F as fraud-scoring
-    participant B as bank-sim
-    participant G as PostgreSQL
-    participant Q as SQS payment-events
-
-    C->>A: POST /v1/payments + Idempotency-Key
-    A->>P: invoca
-    P->>D: PutItem condicional (attribute_not_exists) · lease 20 s
-    alt la key ya existe y está completed
-        D-->>P: registro guardado
-        P-->>C: misma respuesta + Idempotent-Replayed: true
-    else misma key con otro cuerpo
-        P-->>C: 409 idempotency_conflict
-    end
-    P->>G: INSERT payments (status = processing)
-    P->>F: puntaje de fraude (timeout 0.3 s)
-    Note over P,F: si falla: allow si monto < 50 000, si no review
-    alt decisión allow
-        P->>B: autorización (timeout 3 s)
-    end
-    P->>G: BEGIN · UPDATE payments · INSERT outbox · COMMIT
-    P->>Q: SendMessage(evento) y marca outbox.sent_at
-    Note over P,Q: si la publicación falla, el outbox relay la hace en ≤ 1 min
-    P->>D: estado completed + respuesta guardada
-    P-->>C: 201 / 402 con el pago
-```
+![Camino síncrono de un pago](../../delivery_4/diagrams/sequence_sync.es.png)
 
 Decisión final según fraude y banco (`_payment_outcome` en `src/payment_api/handler.py`):
 
@@ -210,36 +113,7 @@ Decisión final según fraude y banco (`_payment_outcome` en `src/payment_api/ha
 
 ## 2.6 Camino asíncrono
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Q as SQS payment-events
-    participant L as ledger-worker
-    participant G as PostgreSQL
-    participant N as SQS notifications
-    participant W as webhook-worker
-    participant S as Vendedor :8080
-    participant D as DynamoDB deliveries
-
-    Q->>L: lote de eventos
-    L->>G: BEGIN · INSERT processed_events (ledger_worker, event_id)
-    alt event_id ya procesado
-        G-->>L: conflicto → duplicado, se ignora
-    else primera vez
-        L->>G: INSERT ledger_journals (UNIQUE event_id) + ledger_entries D/C
-        Note over G: trigger diferido: Σ débitos = Σ créditos o ROLLBACK
-        L->>G: COMMIT
-    end
-    L->>N: evento + ledger_journal_id
-    N->>W: lote
-    W->>S: POST /hook · Stripe-Signature: t=…,v1=HMAC-SHA256
-    alt 2xx
-        W->>D: status delivered
-    else error
-        W->>D: status retrying · backoff 30, 60, 120, 240 s
-        Note over W,N: tras 5 recepciones el mensaje va a la DLQ
-    end
-```
+![Camino asíncrono de un pago](../../delivery_4/diagrams/sequence_async.es.png)
 
 Solo `payment.authorized` mueve dinero: el asiento tiene dos líneas
 (`buyer_funds_receivable` débito y `seller_payable:<seller>` crédito). Los eventos `failed`,

@@ -24,15 +24,7 @@ cd prototype
 It takes about 2-3 minutes the first time (it downloads images) and ~1 minute afterwards. In order,
 it:
 
-```mermaid
-flowchart LR
-    s1["1 · checks<br/>dependencies"] --> s2["2 · docker compose up<br/>Floci · PostgreSQL · receiver"]
-    s2 --> s3["3 · applies<br/>schema.sql"]
-    s3 --> s4["4 · packages<br/>src/* → build/*.zip"]
-    s4 --> s5["5 · terraform apply<br/>42 resources"]
-    s5 --> s6["6 · writes<br/>.env.generated"]
-    s6 --> s7["7 · smoke test<br/>GET → 404"]
-```
+![What setup.sh does](../../delivery_4/diagrams/setup_pipeline.png)
 
 At the end you will see:
 
