@@ -1,68 +1,63 @@
-# Delivery 4: Prototype, Resilience and Final Architecture
+# Delivery 4: Prototype, Resilience & Final Architecture
 
-Final report: [`group5_delivery4.pdf`](group5_delivery4.pdf) (LaTeX source in [`report/`](report/)).
-Prototype report: [`group5_prototype_report.pdf`](group5_prototype_report.pdf) (LaTeX source and chart generator in [`prototype_report/`](prototype_report/)).
-Cloud diagrams with the AWS Architecture Icons: [`diagrams/`](diagrams/README.md).
+## Overview
 
-The delivery implements UC-01 Make a Payment as a vertical slice, analyzes three failure
-scenarios, and revises the software and cloud architectures of Deliveries 2 and 3.
+Delivery 4 validates the critical payment workflow as a local vertical-slice prototype, analyzes its behavior under selected failures, and uses the findings to revise the project's software and cloud architecture. Its scope is UC-01, **Make a Payment**; it is not a complete implementation of every use case or a production deployment.
 
-**Environment constraint.** AWS Academy Learner Lab access was not made available to the team.
-The prototype therefore runs on the Floci AWS emulator; the same Terraform deploys to AWS with
-`use_emulator=false` (see [`../prototype/README.md`](../prototype/README.md) §7). Every
-measured value in the report is marked as local and is never presented as an AWS benchmark.
+## Objectives
 
-## Team members
+- Implement and demonstrate UC-01 from payment request through ledger posting and seller notification.
+- Exercise idempotency, the transactional outbox, ledger deduplication, and webhook delivery.
+- Observe recovery behavior in three controlled local failure scenarios.
+- Record implementation findings and relate them to the proposed production architecture and cost analysis.
 
-| Name | Student ID |
-|---|---|
-| Juan Diego Grajales Castillo | 20221020128 |
-| Xiomara Salomé Arias Arias | 20222020028 |
-| Cristian Santiago Lopez Cadena | 20222020027 |
-| Arlo Nicolás Ocampo Gallego | 20221020104 |
+## Prototype
 
-## Contents
+The client sends a payment request through the emulated API Gateway to `payment-api`. The API validates the request, checks idempotency in DynamoDB, calls the fraud-scoring and bank-simulation Lambdas, and stores the payment and outbox event together in PostgreSQL. It publishes the event to SQS; a scheduled outbox relay can recover unpublished events. The `ledger-worker` records the double-entry ledger and sends a notification to another SQS queue. The `webhook-worker` delivers a signed webhook and records delivery attempts in DynamoDB.
 
-| Path | Content |
-|---|---|
-| `group5_delivery4.pdf` | Final integrated report |
-| `group5_prototype_report.pdf` | Prototype report (history, implementation, tests, results) |
-| `report/` | LaTeX source, one file per section |
-| `evidence/` | Raw evidence: demo and scenario output, load tests, chaos A/B/C, webhook retry run, Floci screenshot |
-| `evidence/STATUS.md` | Index of the evidence and its known limits |
-| `evidence/terraform-validate.txt` | `terraform validate` in AWS mode (`use_emulator=false`), without credentials |
-| `plan/` | Internal team work plan (Spanish) |
-| `Delivery_4.pdf` | Assignment statement |
+The six Lambda functions are `payment-api`, `fraud-scoring`, `bank-sim`, `outbox-relay`, `ledger-worker`, and `webhook-worker`. Floci locally emulates the AWS-facing API Gateway, Lambda, DynamoDB, SQS, and EventBridge resources. PostgreSQL and the test webhook receiver run in Docker containers. The results below are local prototype evidence, not measurements of AWS availability, capacity, or resilience.
 
-## Reproduce the evidence
+## Resilience Analysis
 
-From `prototype/` (see its README for requirements):
+- **Scenario A — application instance failure:** terminates a warm payment API Lambda container while requests are in flight; observes client retries and idempotent recovery.
+- **Scenario B — Availability Zone failure simulation:** terminates warm Lambda containers and stops the local PostgreSQL container to model an AZ disruption. It does not exercise an AWS AZ, ALB, ARC, or Aurora failover.
+- **Scenario C — database outage:** stops the local PostgreSQL container during payment traffic, then observes request outcomes and asynchronous backlog recovery.
 
-```bash
-./setup.sh
-make test-infra
-make demo                                    # end-to-end flow
-set -a; source .env.generated; set +a
-python3 client/scenarios.py                  # functional scenarios
-make chaos-a; make chaos-b; make chaos-c     # failure scenarios; output under delivery_4/evidence/
+Scenario measurements were collected on Floci and a single local host. Production AWS behavior and capacity remain design projections; they were not verified by these experiments.
+
+## Directory Structure
+
+```text
+delivery_4/
+├── README.md
+├── group5_delivery4.pdf
+├── diagrams/
+│   ├── README.md
+│   ├── render_diagrams.py, awsdraw.py
+│   ├── icons/
+│   └── diagram exports (*.png)
+├── evidence/
+│   ├── STATUS.md
+│   ├── chaos-a/, chaos-b/, chaos-c/
+│   ├── webhook-retry/
+│   ├── load-test outputs and summaries
+│   └── demo, fraud fallback, Terraform validation, and Floci console evidence
+└── prototype_report/
+    └── group5_prototype_report.pdf
 ```
 
-## Build the report
+## Deliverables
 
-With `pdflatex` and `latexmk` installed, from `report/`:
+- [Delivery 4 report](group5_delivery4.pdf)
+- [Prototype report](prototype_report/group5_prototype_report.pdf)
+- [Diagram catalog and regeneration details](diagrams/README.md), including the [prototype slice](diagrams/prototype_slice.png), [revised architecture](diagrams/revised_architecture.png), and [D3-to-prototype mapping](diagrams/d3_to_prototype.png).
+- **Architecture Decision Records:** ADR-D4-01 through ADR-D4-05 are documented in the final report, covering the prototype substitutions and retry-window revision.
+- [Evidence index and limitations](evidence/STATUS.md), with the [Scenario A](evidence/chaos-a/) runs, [Scenario B](evidence/chaos-b/20261202-171423/), [Scenario C](evidence/chaos-c/20261202-171846/), [webhook retry evidence](evidence/webhook-retry/20261202-221203/), [live demo output](evidence/p4-live-demo-after-setup.txt), and [Terraform validation output](evidence/terraform-validate.txt).
 
-```bash
-latexmk -pdf -interaction=nonstopmode -halt-on-error -jobname=group5_delivery4 \
-  -outdir=/tmp/d4-latex main.tex
-cp /tmp/d4-latex/group5_delivery4.pdf ../group5_delivery4.pdf
-```
+## Prototype Execution
 
-Build files stay outside the repository.
+For requirements, setup, execution, tests, and troubleshooting, see the [prototype README](../prototype/README.md). This README does not duplicate those instructions.
 
-## Key decisions
+## Final Delivery
 
-- **Availability target.** Delivery 1 states 99.99 % (NFR-06) and 99.999 % (WL-05). The report
-  uses 99.999 % as the primary target and 99.99 % as the sensitivity case.
-- **Prototype simplifications** (ADR-D4-01 to ADR-D4-05): Lambda instead of Fargate, one
-  PostgreSQL instance instead of sharded Aurora, SQS instead of MSK, a scheduled outbox relay
-  instead of Debezium, and a minutes-long webhook retry window instead of 72 hours.
+The definitive, revised project report is [group5_final_report.pdf](<../final _delivery/group5_final_report.pdf>). In the current repository, its directory is named `final _delivery/` (with a space), rather than `final_delivery/`.
