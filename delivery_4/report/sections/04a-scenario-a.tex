@@ -2,48 +2,52 @@
 \label{sec:04a-scenario-a}
 
 \textbf{Failure.} A warm execution environment for \texttt{t5-payment-api} is terminated while
-payment requests are in flight. The local experiment kills one Floci-managed Lambda container;
-this models a compute-instance failure, not an Availability Zone or database failure.
+payment requests are in flight. The local experiment kills one Floci-managed Lambda container
+\textbf{[Measured, local]}; this models a compute-instance failure, not an Availability Zone or
+database failure.
 
 \textbf{Requirements in play.} This report follows the team decision to use 99.999\,\% as the
 primary availability target and 99.99\,\% as the sensitivity case. Delivery~1 states 99.99\,\%
 in NFR-06 (p.~24) and 99.999\,\% in WL-05 (p.~25); both budgets are calculated in
-Section~\ref{sec:08-cost-breakdown}. Measurements below come from
-\texttt{prototype/chaos/scenario\_a.sh} and its retained
+Section~\ref{sec:08-cost-breakdown} \textbf{[D1 requirement]}. Measurements below come from
+\path{prototype/chaos/scenario_a.sh} and its retained
 \texttt{summary.txt}. No local measurement is treated as an AWS SLA.
 
 \subsection{Detection}
-Detection is based on the request path, not on the test harness. A client sees a connection
-failure or retryable HTTP~5xx and retries with the original \texttt{Idempotency-Key}; an active
-reservation returns HTTP~409 with \texttt{Retry-After}. The API records invocation errors and
-the idempotency state used for recovery. In the Delivery~3 design, the ALB checks the task's
-shallow \texttt{GET /healthz} endpoint every 10\,s (5\,s timeout, two unhealthy checks) and ECS
-replaces an unhealthy Fargate task (Delivery~3, Section~7.5). These are design mechanisms, not
-timings measured by the Floci test.
+Detection is based on the request path, not on the test harness. A failed Lambda invocation
+surfaces to the client as a connection failure or retryable HTTP~5xx; the client retries with the
+original \texttt{Idempotency-Key}. An active idempotency reservation returns HTTP~409 with
+\texttt{Retry-After}. In the Delivery~3 design, the ALB checks the task's shallow
+\texttt{GET /healthz} endpoint at a 10\,s interval and ECS replaces a task after two
+unhealthy checks (Delivery~3, Section~7.5) \textbf{[D3 design]}. These are detection mechanisms,
+not timings measured by the Floci test.
 
 \subsection{Separate Run Results}
 \textbf{Run 1 (20261201-165253).} The local 4\,req/s run terminated one warm payment-api
 container during traffic. The run completed 162 requests, all HTTP~201, with zero final
 failures and zero duplicate idempotency keys.
 Baseline and post-termination p95 were 180\,ms and 181\,ms; the first healthy response arrived
-0.19\,s after termination. Evidence: \path{delivery_4/evidence/chaos-a/20261201-165253/summary.txt}.
+0.19\,s after termination \textbf{[Measured, local]}. Evidence:
+\path{delivery_4/evidence/chaos-a/20261201-165253/summary.txt}.
 
 \textbf{Run 2 (20261201-171031).} This separate 0.5\,req/s run terminated the container before
 any request completed; it therefore has no pre-failure baseline. It completed 16 requests, all
 HTTP~201; one request required three attempts and 20.666\,s, the post-termination p95 was
 3{,}185\,ms, and the first healthy response arrived 4.30\,s after termination. There were no
-duplicate keys or payments left in \texttt{processing}. Evidence:
+duplicate keys or payments left in \texttt{processing} \textbf{[Measured, local]}. Evidence:
 \path{delivery_4/evidence/chaos-a/20261201-171031/summary.txt}.
 
 The runs used different traffic rates, termination timing, and sample sizes, so their p95
 values are not a before/after comparison. Run~1 supplies the clean pre-failure baseline; Run~2
-captures a request interrupted while the idempotency lease was active.
+captures a request interrupted while the 20\,s idempotency lease was active
+\textbf{[Measured, local]}.
 
 \subsection{Failover}
 The Floci run terminates a Lambda container, which is not the production compute design. In
 Delivery~3, ECS replaces an unhealthy Fargate task after the ALB health check removes it from
 routing. Run~1's first healthy response arrived 0.19\,s after the local termination; Run~2's
-arrived after 4.30\,s. Neither value measures production ECS replacement or ALB convergence.
+arrived after 4.30\,s \textbf{[Measured, local]}. Neither value measures production ECS replacement
+or ALB convergence.
 Run~2's interrupted request completed after 20.666\,s over three attempts while the
 20-second idempotency lease expired.
 
@@ -51,7 +55,7 @@ Run~2's interrupted request completed after 20.666\,s over three attempts while 
 Recovery time in the prototype is measured from container termination to the first terminal
 payment response (HTTP 201 or 402). It includes local container startup and application
 initialization, so it is not directly comparable to production Fargate task replacement.
-Delivery~3 places the Payment Orchestrator on ECS Fargate behind an ALB; exact production
+Delivery~3 places the Payment Orchestrator on ECS Fargate behind an ALB \textbf{[D3 design]}; exact production
 recovery time was not measured in this prototype.
 
 \subsection{Data Loss (RPO)}
@@ -66,25 +70,25 @@ After expiry, payment-api reconciles PostgreSQL: if the row is still \texttt{pro
 atomically changes it to \texttt{pending} and inserts one outbox event without repeating the bank
 authorization; if no row exists, it safely reuses the reserved payment ID.
 
-\textbf{Prototype check [Measured]:} the interrupted request was recovered as \texttt{pending};
+\textbf{Prototype check [Measured, local]:} the interrupted request was recovered as \texttt{pending};
 duplicate PostgreSQL idempotency keys: 0; payments left in \texttt{processing}: 0. The script
 fails if it finds duplicate keys or a stuck processing payment.
 
 \subsection{User Impact}
 Requests not in flight on the terminated environment continue normally. A retry arriving before
 lease expiry receives HTTP 409 and a \texttt{Retry-After} value; after expiry it receives the
-reconciled result. In Run~2, one request took three attempts and 20.666\,s to return HTTP 201
+reconciled result. In this run, one request took three attempts and 20.666\,s to return HTTP 201
 with status \texttt{pending}. All 16 requests eventually returned HTTP 201; none ended in a final
 error. The post-termination p95 was 3,185\,ms, with one 20.666\,s recovery outlier. No duplicate
-key or stuck processing payment was found. The CSV, event log, and summary are retained with the
-run evidence.
+key or stuck processing payment was found \textbf{[Measured, local]}. Evidence is retained in
+\path{delivery_4/evidence/chaos-a/20261201-171031/}.
 
 \subsection{Proposed Architecture Changes}
 \begin{enumerate}
-  \item Use a client SDK retry policy with exponential backoff and jitter for connection errors and
-        retryable 5xx responses. Every retry must reuse the original \texttt{Idempotency-Key}.
-  \item Keep retries bounded and honor \texttt{Retry-After} for active reservations; alert on
-        invocation errors, throttles, duration, and stale idempotency leases.
+  \item Use a bounded client SDK retry policy with exponential backoff and jitter for connection
+        errors and retryable 5xx responses; honor \texttt{Retry-After} and reuse the original
+        \texttt{Idempotency-Key} on every attempt.
+  \item Alert on invocation errors, throttles, duration, and stale idempotency leases.
   \item Propagate the \texttt{trace\_id} through API responses, logs, and payment events.
   \item For a latency-sensitive production service, evaluate Lambda Provisioned Concurrency against
         the Fargate design in Delivery~3. The production design keeps Fargate, so Provisioned
@@ -93,10 +97,11 @@ run evidence.
 
 \subsection{Cost-Effectiveness vs. the Availability Target}
 The report uses 99.999\,\% as its primary target (25.92\,s per 30-day month) and 99.99\,\% as
-the sensitivity case (259.2\,s; Delivery~1, WL-05 p.~25 and NFR-06 p.~24). Neither run had a
+the sensitivity case (259.2\,s; Delivery~1, WL-05 p.~25 and NFR-06 p.~24)
+\textbf{[D1 requirement]}. Neither run had a
 failed final response: an instance failure affects only the requests in flight on that task, and
 the client retry with the same key turns them into a delay instead of an error, so Scenario~A
-consumes almost none of either budget. The measures that make this true are cheap: N$-$1
-compute headroom costs USD~1{,}629/month (0.4\,\% of the D3 total) and the client retry policy
-and idempotency lease are code changes with no infrastructure cost
-(Section~\ref{sec:08-cost-breakdown}). They are cost-effective under both targets.
+consumes almost none of either budget in the local runs \textbf{[Measured, local]}. The measures
+that make this true are cheap: N$-$1 compute headroom costs USD~1{,}629/month (0.4\,\% of the D3
+total) and the client retry policy and idempotency lease are code changes with no infrastructure
+cost (Section~\ref{sec:08-cost-breakdown}). They are cost-effective under both targets.

@@ -18,6 +18,7 @@ measured value in the report is marked as local and is never presented as an AWS
 | `report/` | LaTeX source, one file per section |
 | `evidence/` | Raw evidence: demo and scenario output, load tests, chaos A/B/C, webhook retry run, Floci screenshot |
 | `evidence/STATUS.md` | Index of the evidence and its known limits |
+| `evidence/terraform-validate.txt` | `terraform validate` in AWS mode (`use_emulator=false`), without credentials |
 | `plan/` | Internal team work plan (Spanish) |
 | `Delivery_4.pdf` | Assignment statement |
 

@@ -7,26 +7,35 @@ payment creation and GET/404 behavior, same-key replay and changed-body conflict
 internal-call token outcomes, all eight client scenarios, bounded load generation, and
 reuse of the same idempotency key after HTTP 503. The verified command is:
 
-\begin{verbatim}
+\begin{lstlisting}
 cd prototype
 client/.venv/bin/python -m unittest discover -s tests/p4_client -v
-\end{verbatim}
+\end{lstlisting}
 
 The suite passed seven tests. This demonstrates client and mock behavior only; it is not
 evidence of database, queue, worker, or production performance.
 The eight scenario outcomes from the ephemeral mock run are preserved in
 \path{delivery_4/evidence/p4-mock-scenarios.txt}.
 
-\subsection{Existing Scenario A Measurement}
-The repository includes prior Scenario~A evidence at
+\subsection{Scenario A Runs}
+\textbf{Run 1 (20261201-165253).} The repository includes local evidence at
 \path{delivery_4/evidence/chaos-a/20261201-165253/summary.txt}. That local run reports
 162 requests, zero failed final responses, a 180\,ms baseline p95, a 181\,ms p95 after
 container termination, a first healthy response 0.19\,s after termination, and zero
 duplicate idempotency keys in PostgreSQL. These values describe that specific Floci
 prototype run and must not be interpreted as AWS behavior.
 
+\textbf{Run 2 (20261201-171031).} This separate 0.5\,req/s run completed 16 requests; one
+interrupted request required three attempts and 20.666\,s, the post-termination p95 was
+3{,}185\,ms, and the first healthy response arrived 4.30\,s after termination. The two
+runs used different rates, termination timing, and sample sizes, so their p95 values are
+not a before/after comparison. Run~1 supplies the clean pre-failure baseline; Run~2 captures
+a request interrupted while the idempotency lease was active. Evidence:
+\path{delivery_4/evidence/chaos-a/20261201-171031/summary.txt}. Both are \textbf{[Measured, local]}.
+
 \subsection{Live Floci Integration}
-The eight real-system scenarios passed against Floci: approved (201), same-key replay
+The eight real-system scenarios from \path{prototype/client/scenarios.py} passed against
+Floci: approved (201), same-key replay
 (201), changed-body conflict (409), card decline (402), fraud review (201), fraud block
 (402), bank timeout (201), and request validation (400). Their console output is
 preserved in \path{delivery_4/evidence/p4-live-scenarios.txt}.
@@ -80,7 +89,7 @@ are preserved in that file.
 \subsection{Local Load Measurement}
 A 10-request run at a configured rate of 1 request/s completed with 10/10 valid
 responses (HTTP~201), zero errors, and nearest-rank p50/p95/p99 latencies of
-178.717/235.659/235.659\,ms. The CSV is preserved in
+178.717/\allowbreak 235.659/\allowbreak 235.659\,ms \textbf{[Measured, local]}. The CSV is preserved in
 \path{delivery_4/evidence/loadtest-20261202-170634.csv}.
 
 After explicit concurrency-matched warm-up, the step-up runs completed 20/20, 50/50,
@@ -108,7 +117,7 @@ also in \path{delivery_4/evidence/}.
 
 An initial 2 requests/s trial without concurrency-matched warm-up is retained as
 exploratory evidence: it had 20/20 successful responses but p95 4{,}004.305\,ms, with
-the first two calls taking 4{,}453.868\,ms and 4{,}004.305\,ms. The cause is not
+the first two calls taking 4{,}453.868\,ms and 4{,}004.305\,ms \textbf{[Measured, local]}. The cause is not
 attributed; the warmed trial was repeated and reported separately. No saturation was
 observed through the authorized 10 requests/s cap, so this is not a measurement of
 laptop maximum capacity or AWS performance.
@@ -136,16 +145,21 @@ or laptop maximum. They are exploratory local evidence, not AWS capacity data. R
 logs, Docker stats, and \texttt{make status} snapshots are in
 \path{delivery_4/evidence/saturation-20261202-1929/}.
 
-\begin{figure}[ht]
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.88\linewidth]{../evidence/figures/load-latency.png}
-\caption{Local Floci latency percentiles by configured load. Values include failed requests and are not AWS measurements.}
+\includegraphics[width=0.92\linewidth]{../evidence/figures/load-latency.png}
+\caption{Nearest-rank p95 by configured load \textbf{[Measured, local]}. All recorded request latencies, including failed requests, are included; this is not AWS performance.}
 \label{fig:load-latency}
 \end{figure}
-The plotted 2\,req/s point aggregates the exploratory un-warmed CSV and the warmed rerun;
-the warmed p95 is reported separately above.
+The figure uses only the explicitly listed, provenance-verified CSVs in
+\path{delivery_4/evidence/figures/plot_latency.py}. The 2\,req/s point uses the warmed
+run; the exploratory un-warmed run is described above but excluded from the plot.
+The 20\,req/s range covers three recorded runs and the 40\,req/s range covers two.
+The 80\,req/s evidence and the later files with unverified invocation provenance are
+excluded. The plot reports each CSV's nearest-rank p95; repeated-load markers show the
+median and min--max range across available runs \textbf{[Measured, local]}.
 
-\begin{figure}[ht]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.9\linewidth]{../evidence/screenshots/floci-console.png}
 \caption{Floci console of the deployed prototype (2026-12-02): the emulated AWS runtime is
