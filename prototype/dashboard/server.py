@@ -276,7 +276,7 @@ class JobRunner:
         argv, extra, desc = build_job(name, params)
         with self.lock:
             if self.job and self.job["state"] == "running":
-                raise RuntimeError(f"ya hay un trabajo en curso: {self.job['name']}")
+                raise RuntimeError(f"a job is already running: {self.job['name']}")
             env = {**os.environ, **generated_env(), **extra, "PYTHONUNBUFFERED": "1"}
             proc = subprocess.Popen(argv, cwd=PROTOTYPE, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, bufsize=1, start_new_session=True)
