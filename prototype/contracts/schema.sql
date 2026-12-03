@@ -1,7 +1,7 @@
--- STATUS: DRAFT — revisar y congelar en el Día 0.
--- PostgreSQL 16. Representa DS-02 (Payment Store) y DS-04 (Ledger) de la Delivery 3
--- en una sola instancia RDS (simplificación documentada en ADR-D4-02).
--- Lo aplica setup.sh (P1). P2 escribe payments/outbox; P3 lee outbox y escribe ledger_*/processed_events.
+-- STATUS: FROZEN v1.0
+-- PostgreSQL 16. Represents DS-02 (Payment Store) and DS-04 (Ledger) from Delivery 3
+-- in a single RDS instance (simplification documented in ADR-D4-02).
+-- Applied by setup.sh (P1). P2 writes payments/outbox; P3 reads outbox and writes ledger_*/processed_events.
 
 CREATE TABLE IF NOT EXISTS payments (
     payment_id       TEXT PRIMARY KEY,
@@ -22,22 +22,22 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE INDEX IF NOT EXISTS idx_payments_seller ON payments (seller_id, created_at DESC);
 
--- Transactional outbox: se inserta en la MISMA transacción que el cambio de estado del pago.
+-- Transactional outbox: inserted in the SAME transaction as the payment state change.
 CREATE TABLE IF NOT EXISTS outbox (
     event_id      UUID PRIMARY KEY,
     payment_id    TEXT NOT NULL REFERENCES payments(payment_id),
     event_type    TEXT NOT NULL,
-    payload       JSONB NOT NULL,          -- cumple events.schema.json
+    payload       JSONB NOT NULL,          -- conforms to events.schema.json
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    sent_at       TIMESTAMPTZ,             -- NULL = pendiente de publicar
+    sent_at       TIMESTAMPTZ,             -- NULL = not yet published
     attempts      INT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_outbox_unsent ON outbox (created_at) WHERE sent_at IS NULL;
 
--- Ledger de doble partida (append-only).
+-- Double-entry ledger (append-only).
 CREATE TABLE IF NOT EXISTS ledger_journals (
     journal_id    TEXT PRIMARY KEY,
-    event_id      UUID NOT NULL UNIQUE,    -- un asiento por evento
+    event_id      UUID NOT NULL UNIQUE,    -- one journal entry per event
     payment_id    TEXT NOT NULL,
     currency      CHAR(3) NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -46,13 +46,13 @@ CREATE TABLE IF NOT EXISTS ledger_journals (
 CREATE TABLE IF NOT EXISTS ledger_entries (
     entry_id      BIGSERIAL PRIMARY KEY,
     journal_id    TEXT NOT NULL REFERENCES ledger_journals(journal_id),
-    account       TEXT NOT NULL,           -- p. ej. 'buyer_funds_receivable', 'seller_payable:sel_123'
+    account       TEXT NOT NULL,           -- e.g. 'buyer_funds_receivable', 'seller_payable:sel_123'
     direction     CHAR(1) NOT NULL CHECK (direction IN ('D','C')),
     amount_minor  BIGINT NOT NULL CHECK (amount_minor > 0)
 );
 CREATE INDEX IF NOT EXISTS idx_entries_journal ON ledger_entries (journal_id);
 
--- Garantía de balance: se verifica al COMMIT (débitos = créditos por asiento).
+-- Balance guarantee: checked at COMMIT (debits = credits per journal entry).
 CREATE OR REPLACE FUNCTION check_journal_balanced() RETURNS trigger AS $$
 DECLARE diff BIGINT;
 BEGIN
@@ -70,7 +70,7 @@ CREATE CONSTRAINT TRIGGER trg_journal_balanced
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION check_journal_balanced();
 
--- Deduplicación de consumidores (at-least-once -> efecto exactly-once).
+-- Consumer deduplication (at-least-once -> exactly-once effect).
 CREATE TABLE IF NOT EXISTS processed_events (
     consumer      TEXT NOT NULL,           -- 'ledger_worker'
     event_id      UUID NOT NULL,

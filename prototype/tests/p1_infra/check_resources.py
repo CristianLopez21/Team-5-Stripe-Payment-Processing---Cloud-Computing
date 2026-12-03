@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Verifica que la infraestructura desplegada cumple contracts/resources.md (dueño: P1).
+"""Verify that the deployed infrastructure matches contracts/resources.md (owner: P1).
 
-Solo librería estándar. Uso: python3 tests/p1_infra/check_resources.py   (o `make test-infra`)
-Sale con código 1 si algún chequeo falla.
+Standard library only. Usage: python3 tests/p1_infra/check_resources.py   (or `make test-infra`)
+Exits with code 1 if any check fails.
 """
 import json
 import os
@@ -13,7 +13,7 @@ import urllib.request
 ENDPOINT = os.environ.get("AWS_ENDPOINT_URL", "http://localhost:4566").rstrip("/")
 ACCOUNT = "000000000000"
 
-# nombre -> (timeout, variables de entorno obligatorias según contracts/resources.md)
+# name -> (timeout, required environment variables per contracts/resources.md)
 DB_ENV = {"DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"}
 FUNCTIONS = {
     "t5-payment-api": (15, DB_ENV | {"TABLE_IDEMPOTENCY", "QUEUE_EVENTS_URL", "FRAUD_FN", "BANK_FN", "BANK_TIMEOUT_MS"}),
@@ -58,24 +58,24 @@ def main():
     for name, (timeout, env_keys) in FUNCTIONS.items():
         f = fns.get(name)
         if not f:
-            check(f"{name} existe", False, "no existe")
+            check(f"{name} exists", False, "does not exist")
             continue
         check(f"{name}: python3.12, {MEMORY_MB} MB, timeout {timeout}s",
               f.get("Runtime") == "python3.12" and f.get("MemorySize") == MEMORY_MB and f.get("Timeout") == timeout,
               json.dumps({k: f.get(k) for k in ("Runtime", "MemorySize", "Timeout")}))
         env = set((f.get("Environment") or {}).get("Variables", {}))
         missing = (env_keys | COMMON_ENV) - env
-        check(f"{name}: variables de entorno del contrato", not missing, f"faltan {sorted(missing)}")
+        check(f"{name}: contract environment variables", not missing, f"missing {sorted(missing)}")
 
     print("SQS")
     for q in QUEUES:
         attrs = http("POST", "/", {"QueueUrl": f"{ENDPOINT}/{ACCOUNT}/{q}", "AttributeNames": ["All"]},
                      "AmazonSQS.GetQueueAttributes", "application/x-amz-json-1.0").get("Attributes", {})
         redrive = json.loads(attrs.get("RedrivePolicy", "{}") or "{}")
-        check(f"{q} con DLQ {q}-dlq (maxReceiveCount 5, visibilidad 60s)",
+        check(f"{q} with DLQ {q}-dlq (maxReceiveCount 5, visibility 60s)",
               redrive.get("deadLetterTargetArn", "").endswith(f":{q}-dlq")
               and int(redrive.get("maxReceiveCount", 0)) == 5 and attrs.get("VisibilityTimeout") == "60",
-              json.dumps(redrive) or "sin atributos")
+              json.dumps(redrive) or "no attributes")
 
     mappings = http("GET", "/2015-03-31/event-source-mappings/").get("EventSourceMappings", [])
     pairs = {(m.get("EventSourceArn", "").split(":")[-1], m.get("FunctionArn", "").split(":")[-1]) for m in mappings}
@@ -107,7 +107,7 @@ def main():
           str(rules))
     targets = http("POST", "/", {"Rule": "t5-outbox-relay-schedule"}, "AWSEvents.ListTargetsByRule",
                    "application/x-amz-json-1.1").get("Targets", [])
-    check("la regla invoca a t5-outbox-relay",
+    check("rule invokes t5-outbox-relay",
           any(t.get("Arn", "").endswith(":function:t5-outbox-relay") for t in targets), str(targets))
 
     print("PostgreSQL")
@@ -116,29 +116,29 @@ def main():
         out = subprocess.run(["docker", "exec", "t5-postgres", "psql", "-U", "t5app", "-d", "payments", "-tAc", sql],
                              capture_output=True, text=True, timeout=20)
         if out.returncode != 0:
-            raise RuntimeError(out.stderr.strip() or "psql falló")
+            raise RuntimeError(out.stderr.strip() or "psql failed")
         return out.stdout.split()
 
     try:
         tables = set(psql("select tablename from pg_tables where schemaname='public'"))
-        check("esquema de contracts/schema.sql aplicado", SQL_TABLES <= tables, f"faltan {SQL_TABLES - tables}")
+        check("contracts/schema.sql schema applied", SQL_TABLES <= tables, f"missing {SQL_TABLES - tables}")
         triggers = psql("select tgname from pg_trigger where tgrelid = 'ledger_entries'::regclass and not tgisinternal")
-        check("trigger trg_journal_balanced (débitos = créditos)", "trg_journal_balanced" in triggers, str(triggers))
+        check("trigger trg_journal_balanced (debits = credits)", "trg_journal_balanced" in triggers, str(triggers))
     except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError) as e:
-        check("PostgreSQL accesible (contenedor t5-postgres)", False, str(e))
+        check("PostgreSQL reachable (t5-postgres container)", False, str(e))
 
-    print("Receptor de webhooks")
+    print("Webhook receiver")
     try:
         with urllib.request.urlopen("http://localhost:8080/", timeout=5) as r:
-            check("webhook-receiver responde en :8080", r.status == 200, f"HTTP {r.status}")
+            check("webhook-receiver responds on :8080", r.status == 200, f"HTTP {r.status}")
     except (urllib.error.URLError, OSError) as e:
-        check("webhook-receiver responde en :8080", False, str(e))
+        check("webhook-receiver responds on :8080", False, str(e))
 
     print()
     if failures:
-        print(f"✗ {len(failures)} chequeo(s) fallaron")
+        print(f"✗ {len(failures)} check(s) failed")
         raise SystemExit(1)
-    print("✓ toda la infraestructura del contrato está desplegada")
+    print("✓ all contract infrastructure is deployed")
 
 
 if __name__ == "__main__":

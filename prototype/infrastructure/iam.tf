@@ -1,12 +1,12 @@
-# Un rol por función con mínimo privilegio. En AWS Academy no se pueden crear roles:
-# se pasa var.lab_role_arn (LabRole) y estos recursos no se crean.
+# One least-privilege role per function. AWS Academy does not allow creating roles:
+# var.lab_role_arn (LabRole) is passed instead and these resources are not created.
 
 locals {
   create_roles = var.lab_role_arn == ""
 
   sqs_consume = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility"]
 
-  # Permisos específicos de cada función, además de escribir logs.
+  # Function-specific permissions, in addition to writing logs.
   function_statements = {
     payment_api = [
       { actions = ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"], resources = [aws_dynamodb_table.idempotency.arn] },

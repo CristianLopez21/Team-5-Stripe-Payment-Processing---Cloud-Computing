@@ -1,0 +1,12 @@
+Warm-up 20 req/s, 1s, concurrency 20
+requests completed: 20
+successful (HTTP 201/402): 4
+failed: 16
+error rate: 80.00%
+throughput: 20.00 completed requests/s
+successful throughput: 4.00 requests/s
+latency p50: 30004.511 ms
+latency p95: 30017.121 ms
+latency p99: 30042.003 ms
+CSV: ../delivery_4/evidence/saturation-20261202-1929/warmup-20rps.csv
+Warm-up exit: 0

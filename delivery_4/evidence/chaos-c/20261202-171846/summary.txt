@@ -1,0 +1,12 @@
+Scenario C - measured in the local prototype
+seller_id: sel_chaos_c_20261202-171846
+database down window: 199.2 s (includes PostgreSQL container restart)
+requests: 885; reached a final 201/402: 837; retried (>1 attempt): 61
+requests issued during the outage window: 52
+HTTP codes (final per request): 201=837, 409=1, 503=47
+authorized payments (seller): 825
+ledger journals for those payments: 825
+duplicate ledger journals (global): 0
+unsent outbox rows left (seller): 0
+payment-events DLQ depth: 0; notifications DLQ depth: 0
+INVARIANTS: PASS - one journal per authorized payment, no duplicates, no lost events

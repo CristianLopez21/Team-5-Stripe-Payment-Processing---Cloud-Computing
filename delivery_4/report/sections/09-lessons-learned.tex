@@ -1,5 +1,80 @@
-% OWNER: P4 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Lessons Learned}
 \label{sec:09-lessons-learned}
 
-% TODO
+\subsection{What the Implementation Revealed}
+
+\paragraph{Platform and infrastructure.}
+\begin{itemize}
+  \item \textbf{Operator-facing outputs are part of the contract.} The first integrated demo
+        failed because the generated host environment (\texttt{.env.generated}) did not export
+        the webhook-deliveries table name. Resource names were contract-checked for the
+        Lambdas, but not for the scripts and clients that run on the host.
+  \item \textbf{Deterministic environments save debugging time.} Pinning the emulator
+        version, fixing the API identifier, and building byte-identical Lambda archives made
+        every \texttt{terraform apply} redeploy only what changed. Without this, the URL
+        changed on each deployment and the client broke.
+  \item \textbf{Least-privilege IAM cannot be assumed in a learner account.} The Learner Lab
+        does not allow role creation, so the Terraform had to support one shared role
+        (\texttt{lab\_role\_arn}). Lambdas outside a VPC also need a publicly reachable
+        database. Both are prototype-only compromises that the D3 design must not inherit.
+\end{itemize}
+
+\paragraph{Synchronous payment path.}
+\begin{itemize}
+  \item \textbf{An idempotency key is not enough without a lease.} A crash between
+        reserving the key and finishing the payment left the key \texttt{in\_progress}
+        forever. The fix was a 20\,s lease, longer than the 15\,s function timeout, plus
+        conditional reclaiming reconciled against PostgreSQL (Section~\ref{sec:04a-scenario-a}).
+        The design documents of D2 and D3 described the key but not its failure states.
+  \item \textbf{Cold starts consume the fraud-scoring budget.} The 300\,ms fraud deadline was
+        exceeded by a cold fraud-scoring function, so the payment completed through the
+        local-rules fallback. That is the behavior D2 specifies, but it means a cold start
+        silently lowers fraud protection. In production this argues for warm capacity on the
+        fraud path and an alarm on the fallback rate.
+\end{itemize}
+
+\paragraph{Asynchronous path.}
+\begin{itemize}
+  \item \textbf{At-least-once delivery has to be designed for, not tested away.} The relay can
+        republish an event and SQS can redeliver it. The \texttt{processed\_events} key and the
+        \texttt{UNIQUE} journal constraint turned that into exactly one ledger effect, and
+        Scenario~C confirmed one journal per authorized payment after recovery.
+  \item \textbf{Retry timing must be derived from the outage it has to survive.} The first
+        webhook backoff set the message visibility to 2, 4, 8 and 16\,s, so on AWS a failing
+        seller endpoint would have been dead-lettered after about 30\,s instead of the intended
+        minutes. Unit tests checked that the delay grew, not that the total retry window covered
+        a realistic endpoint outage, and the emulator hid it because it redelivers on the
+        queue's 60\,s visibility. The corrected schedule (ADR-D4-05) covers about 7.5 minutes.
+\end{itemize}
+
+\paragraph{Measurement.}
+\begin{itemize}
+  \item \textbf{A demo must follow the payment past HTTP~201.} The end-to-end demo checks the
+        outbox row, the ledger journal and the webhook record for the same payment. An HTTP
+        success alone would have hidden both the missing environment variable and the
+        webhook retry defect.
+  \item \textbf{Local load numbers measure the laptop, not the architecture.} Floci runs each
+        Lambda in a Docker container on the same machine as PostgreSQL. At 40\,req/s the host,
+        not the design, saturated. The measurements are useful for relative behavior and for
+        finding defects, not for production capacity.
+\end{itemize}
+
+\subsection{What We Would Design Differently}
+\begin{enumerate}
+  \item \textbf{Specify failure states with each pattern.} Every pattern adopted in D2
+        (idempotency, outbox, retries) needed explicit states, leases and time limits once it
+        was implemented. Future designs should state them next to the pattern, together with
+        the timeout budget of each call.
+  \item \textbf{Prove the riskiest assumptions earlier.} The 220\,ms authorization budget and
+        the choice of Fargate over Lambda were decided on paper in D3. A small prototype at
+        the end of D2 would have tested latency, cold starts and connection limits before the
+        capacity and cost model depended on them.
+  \item \textbf{Resolve requirement conflicts at the source.} D1 states 99.99\,\% (NFR-06) and
+        99.999\,\% (WL-05). D3 designed against the first, and this report had to analyze
+        both. A single availability target, agreed before D3, would have simplified every
+        cost-effectiveness argument.
+  \item \textbf{Plan the cloud environment as a dependency.} The vertical slice targeted AWS
+        Academy, which was not made available. Keeping the Terraform emulator-compatible from
+        the start is what made the delivery possible; we would make that a requirement from
+        day one rather than a fallback.
+\end{enumerate}

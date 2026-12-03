@@ -1,0 +1,7 @@
+Warm-up invocation 1 (may cold-start):
+(1508 ms)
+{"decision": "allow", "score": 0.12, "fallback_used": false, "rules_hit": []}
+
+Warm-up invocation 2:
+(41 ms)
+{"decision": "allow", "score": 0.12, "fallback_used": false, "rules_hit": []}

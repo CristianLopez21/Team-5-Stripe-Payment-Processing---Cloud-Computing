@@ -1,8 +1,8 @@
-# Catálogo de las 6 Lambdas (contracts/resources.md). Es la única fuente de nombres,
-# tamaños y variables de entorno: iam.tf, lambda.tf y los demás archivos lo leen de aquí.
+# Catalog of the 6 Lambdas (contracts/resources.md). It is the single source of names,
+# sizes and environment variables: iam.tf, lambda.tf and the other files read it from here.
 
 locals {
-  # Variables comunes a todas las funciones. AWS_REGION la pone Lambda automáticamente.
+  # Variables shared by all functions. Lambda sets AWS_REGION automatically.
   common_env = merge(
     { LOG_LEVEL = var.log_level },
     var.use_emulator ? { AWS_ENDPOINT_URL = var.emulator_endpoint_internal } : {},

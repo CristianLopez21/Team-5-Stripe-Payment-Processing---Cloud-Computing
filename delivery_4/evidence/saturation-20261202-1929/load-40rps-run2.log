@@ -1,0 +1,12 @@
+Measured run: 40 req/s, 10s, concurrency 40, run 2
+requests completed: 400
+successful (HTTP 201/402): 7
+failed: 393
+error rate: 98.25%
+throughput: 40.00 completed requests/s
+successful throughput: 0.70 requests/s
+latency p50: 30762.917 ms
+latency p95: 238562.326 ms
+latency p99: 238646.875 ms
+CSV: ../delivery_4/evidence/saturation-20261202-1929/load-40rps-run2.csv
+Measured run exit: 0

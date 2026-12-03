@@ -1,9 +1,17 @@
-% OWNER: P4. Placeholder mínimo: reemplazar el preámbulo por la plantilla de la Delivery 3
-% para mantener el mismo estilo. Salida final: group5_delivery4.pdf
 \documentclass[11pt]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[margin=2.5cm]{geometry}
-\usepackage{graphicx,booktabs,longtable,hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx,booktabs,longtable}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+\setlength{\emergencystretch}{3em}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+
+\newcommand{\repourl}{\url{https://github.com/CristianLopez21/Team-5-Stripe-Payment-Processing---Cloud-Computing}}
 
 \title{Stripe Payment Processing\\Delivery 4 --- Prototype, Resilience \& Final Architecture}
 \author{Team 5 --- Cloud Computing, Universidad Distrital Francisco Jos\'e de Caldas}
@@ -27,5 +35,12 @@
 \input{sections/08-cost-breakdown}
 \input{sections/09-lessons-learned}
 \input{sections/10-conclusions}
+
+\begin{thebibliography}{9}
+\bibitem{awsrdsprice} Amazon Web Services, ``AWS Price List: Amazon RDS, US East (N. Virginia),'' publication 2026-12-02. \url{https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.csv} (accessed 2026-12-02). See also \url{https://aws.amazon.com/rds/aurora/pricing/}.
+\bibitem{awsarcprice} Amazon Web Services, ``Amazon Application Recovery Controller pricing.'' \url{https://aws.amazon.com/application-recovery-controller/pricing/} and ``Pricing for zonal shift in ARC,'' \url{https://docs.aws.amazon.com/r53recovery/latest/dg/introduction-pricing-zonal-shift.html} (accessed 2026-12-02).
+\bibitem{awsfisprice} Amazon Web Services, ``AWS Fault Injection Service pricing.'' \url{https://aws.amazon.com/fis/pricing/} (accessed 2026-12-02).
+\bibitem{awsaurorha} Amazon Web Services, ``High availability for Amazon Aurora,'' Amazon Aurora User Guide. \url{https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html} (accessed 2026-12-02).
+\end{thebibliography}
 
 \end{document}

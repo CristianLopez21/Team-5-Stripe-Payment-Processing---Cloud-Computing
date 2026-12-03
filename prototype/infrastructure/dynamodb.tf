@@ -1,4 +1,4 @@
-# DS-03 Idempotency Store (dueño lógico: P2). Ver contracts/dynamodb-tables.md.
+# DS-03 Idempotency Store (logical owner: P2). See contracts/dynamodb-tables.md.
 resource "aws_dynamodb_table" "idempotency" {
   name         = "t5-idempotency"
   billing_mode = "PAY_PER_REQUEST"
@@ -15,7 +15,7 @@ resource "aws_dynamodb_table" "idempotency" {
   }
 }
 
-# DS-09 Webhook deliveries (dueño lógico: P3).
+# DS-09 Webhook deliveries (logical owner: P3).
 resource "aws_dynamodb_table" "webhook_deliveries" {
   name         = "t5-webhook-deliveries"
   billing_mode = "PAY_PER_REQUEST"

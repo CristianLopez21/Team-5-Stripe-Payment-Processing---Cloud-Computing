@@ -17,7 +17,7 @@
 ## 1. Qué hay que entregar
 Lo pide `delivery_4/Delivery_4.pdf`:
 1. Un **prototipo de corte vertical**: Client → API Gateway → servicio → BD + SQS → worker. Debe tener IaC (Terraform), `setup.sh`, cliente de prueba y un README reproducible.
-2. **Resiliencia:** los escenarios A (cae una instancia), B (cae una AZ) y C (BD caída de 2 a 5 minutos). En cada uno hay que cubrir detección, failover, recuperación, pérdida de datos e impacto al usuario, más los cambios propuestos y si valen su costo frente al SLA de la D1 (99.999 %).
+2. **Resiliencia:** los escenarios A (cae una instancia), B (cae una AZ) y C (BD caída de 2 a 5 minutos). En cada uno hay que cubrir detección, failover, recuperación, pérdida de datos e impacto al usuario, más los cambios propuestos y si valen su costo frente al SLA de la D1. D1 contiene valores diferentes: NFR-06 fija 99.99 % y WL-05 adopta 99.999 %; el equipo debe resolver cuál es autoritativo antes de cerrar la comparación.
 3. **Revisión de las arquitecturas de software (D2) y de nube (D3)**, con ADRs nuevos.
 4. **Tabla cuantitativa:** normal, pico, 20×, A, B y C.
 5. **Costo final:** inicial, 20× y delta de resiliencia.

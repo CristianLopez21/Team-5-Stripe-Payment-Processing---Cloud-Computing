@@ -1,0 +1,8 @@
+Escenario B — resumen [Medido en el prototipo local]
+peticiones totales: 169   fallidas (5xx/timeout): 68
+línea base   : 24 req, p95 9495 ms
+durante falla: 65 req, fallidas 65, p95 10011 ms
+después      : 80 req, fallidas 0, p95 56 ms
+primera respuesta válida tras la falla: 36.0 s después (nueva instancia Lambda, incluye cold start)
+ventana de BD caída: 34.8 s (incluye el arranque de PostgreSQL)
+códigos: 000=15, 404=101, 503=53

@@ -1,21 +1,60 @@
-# Team 5: Stripe Payment Processing - Cloud Computing
+# Team 5 — Stripe Payment Processing
 
-## Team Members
+Cloud Computing course project, Universidad Distrital Francisco José de Caldas (2026-III).
+The team designed a Stripe-like payment platform from requirements to a cloud architecture, and
+validated its critical workflow with a working vertical-slice prototype.
+
+## Team members
 * Cristian Santiago Lopez Cadena - 20222020027
 * Xiomara Salomé Arias Arias - 20222020028
 * Juan Diego Grajales Castillo - 20221020128
 * Arlo Nicolás Ocampo Gallego - 20221020104
 
-## Project Information
-* **Assigned Application:** Stripe Payment Processing
-* **Course:** Cloud Computing
-* **University:** Universidad Distrital Francisco José de Caldas
+## Project summary
 
-## Repository Structure
-The base structure of this project is organized as follows:
+| Delivery | Report | Content |
+|---|---|---|
+| 1 — Requirements & workload | [`delivery_1/group5_delivery1.pdf`](delivery_1/group5_delivery1.pdf) | Actors, use cases, 14 functional requirements, NFRs (p95 < 500 ms, RPO = 0, 99.99 %/99.999 %), workload model: 20.83 M req/h average, 98.62 M req/h peak |
+| 2 — Software architecture | [`delivery_2/group5_Delivery2.pdf`](delivery_2/group5_Delivery2.pdf) | Cloud-independent services, data ownership (DS-01…DS-13), transactional outbox, double-entry ledger, idempotency, sync/async communication, ADRs |
+| 3 — Cloud architecture & scalability | [`delivery_3/group5_delivery_3.pdf`](delivery_3/group5_delivery_3.pdf) | AWS regional cells over three AZs, ECS Fargate, Aurora PostgreSQL + RDS Proxy, DynamoDB, MSK + SQS, security, operations, 20× growth, cost (USD 418,921.92/month initial, USD 6,595,033.10 at 20×) |
+| 4 — Prototype, resilience & final architecture | [`delivery_4/group5_delivery4.pdf`](delivery_4/group5_delivery4.pdf) | UC-01 vertical slice, failure scenarios A/B/C, revised architecture and ADRs, quantitative analysis, final cost with resilience delta |
 
-* **`delivery_1/`**: Requirements specification report and supporting diagrams.
-* **`delivery_2/`**: Software architecture document.
-* **`delivery_3/`**: Cloud architecture document.
-* **`delivery_4/`**: Prototype, resilience report, and final architecture (in progress; work plan in `delivery_4/plan/`).
-* **`prototype/`**: Vertical slice prototype (UC-01 Make a Payment) on the Floci AWS emulator (in progress).
+## The prototype
+
+[`prototype/`](prototype/) implements **UC-01 Make a Payment** end to end:
+
+```
+Client → API Gateway → λ payment-api → PostgreSQL (payments + outbox) + DynamoDB (idempotency)
+                                     → SQS payment-events → λ ledger-worker → double-entry ledger
+                                     → SQS notifications → λ webhook-worker → signed seller webhook
+```
+
+AWS Academy Learner Lab access was not made available to the team, so the prototype runs on the
+[Floci](https://github.com/floci-io/floci) AWS emulator with the same Terraform that targets AWS
+(`use_emulator=false`). All measurements in the report are labeled as local.
+
+### Quick start
+
+Requirements: Docker Engine with Compose v2, Python 3.10+, `curl`, `zip`, `make`. Terraform and
+the AWS CLI are optional (Terraform runs in Docker when it is not installed).
+
+```bash
+cd prototype
+./setup.sh          # starts Floci, PostgreSQL and the webhook receiver; deploys 42 resources
+make test-infra     # checks every resource of the contract
+make demo           # one payment followed through outbox, ledger and webhook
+./teardown.sh       # removes everything
+```
+
+Full instructions, the test client, chaos scenarios and troubleshooting are in
+[`prototype/README.md`](prototype/README.md).
+
+## Repository structure
+
+| Path | Content |
+|---|---|
+| `delivery_1/` … `delivery_3/` | Reports and diagrams of Deliveries 1–3 |
+| `delivery_4/` | Final report (`group5_delivery4.pdf` and LaTeX source), evidence, work plan |
+| `prototype/` | Terraform, Lambda source, contracts, test client, chaos scenarios, tests |
+
+The final state of the project is tagged `v1.0-final`.

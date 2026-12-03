@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# Escenario B: una Availability Zone deja de estar disponible (dueño: P1).
+# Scenario B: an Availability Zone becomes unavailable (owner: P1).
 #
-# Una AZ no se puede emular en local, así que se modela como la pérdida de todo lo que vive en "AZ-a":
-#   - las instancias Lambda calientes (docker kill de los contenedores floci-aws-t5-*),
-#   - el writer de PostgreSQL (docker stop t5-postgres) durante DOWN_S segundos, que representan
-#     la promoción del standby/réplica en otra AZ (Aurora Multi-AZ: < 30 s según NFR-06 en la D3).
-# SQS y DynamoDB son servicios regionales (replican en 3 AZ) y siguen disponibles: el script lo verifica.
+# An AZ cannot be emulated locally, so it is modeled as the loss of everything that lives in "AZ-a":
+#   - the warm Lambda instances (docker kill of the floci-aws-t5-* containers),
+#   - the PostgreSQL writer (docker stop t5-postgres) for DOWN_S seconds, which represent
+#     the promotion of the standby/replica in another AZ (Aurora Multi-AZ: < 30 s per NFR-06 in D3).
+# SQS and DynamoDB are regional services (replicated across 3 AZs) and stay available: the script verifies it.
 #
-# Mientras tanto, una sonda hace peticiones a la API y registra código HTTP y latencia en un CSV.
+# Meanwhile, a probe sends requests to the API and records HTTP status and latency in a CSV.
 #
 # Variables:
-#   DOWN_S=30          segundos que el writer de BD está caído (simula el failover)
-#   PRE_S=10           segundos de línea base antes de la falla
-#   POST_S=40          segundos de observación después de restaurar la BD
-#   RATE=2             peticiones por segundo de la sonda
-#   PROBE_PATH=/v1/payments/pay_chaos_probe   ruta GET de la sonda (404 cuenta como respuesta válida)
-#   AZ_INCLUDES_DB=true  false = solo caen las instancias de cómputo (writer en la AZ sana)
+#   DOWN_S=30          seconds the DB writer is down (simulates the failover)
+#   PRE_S=10           seconds of baseline before the failure
+#   POST_S=40          seconds of observation after the DB is restored
+#   RATE=2             probe requests per second
+#   PROBE_PATH=/v1/payments/pay_chaos_probe   GET path for the probe (404 counts as a valid response)
+#   AZ_INCLUDES_DB=true  false = only the compute instances go down (writer in the healthy AZ)
 #   EVIDENCE_DIR=../delivery_4/evidence/chaos-b
 set -euo pipefail
-# Números con punto decimal en todo el script: curl siempre lo usa, pero printf de bash y gawk siguen
-# el locale (p. ej. es_CO usa coma) y printf aborta con "número no válido". LC_ALL anularía LC_NUMERIC.
+# Use a decimal point for numbers throughout the script: curl always does, but bash printf and gawk follow
+# the locale (e.g. es_CO uses a comma) and printf aborts with "invalid number". LC_ALL would override LC_NUMERIC.
 unset LC_ALL
 export LC_NUMERIC=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-[[ -f .env.generated ]] || { echo "✗ falta .env.generated: ejecuta ./setup.sh primero" >&2; exit 1; }
+[[ -f .env.generated ]] || { echo "✗ .env.generated is missing: run ./setup.sh first" >&2; exit 1; }
 set -a; source .env.generated; set +a
 
 DOWN_S="${DOWN_S:-30}"
@@ -41,7 +41,7 @@ CSV="$OUT/probe.csv"
 EVENTS="$OUT/events.log"
 ENDPOINT="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 
-# Milisegundos desde epoch. GNU date soporta %3N; BSD/macOS no (imprime "3N"), así que se usa Python.
+# Milliseconds since epoch. GNU date supports %3N; BSD/macOS does not (it prints "3N"), so Python is used.
 if [[ "$(date +%3N)" =~ ^[0-9]{3}$ ]]; then
   now_ms() { date +%s%3N; }
 else
@@ -51,7 +51,7 @@ T0="$(now_ms)"
 event() { local t=$(( $(now_ms) - T0 )); printf '[t=%6.1fs] %s\n' "$(awk "BEGIN{print $t/1000}")" "$*" | tee -a "$EVENTS"; }
 
 regional_check() {
-  # ¿Responden los servicios regionales? (no tocan colas ni tablas de negocio)
+  # Are the regional services responding? (does not touch business queues or tables)
   local sqs ddb
   sqs="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ENDPOINT/" \
         -H 'Content-Type: application/x-amz-json-1.0' -H 'X-Amz-Target: AmazonSQS.GetQueueAttributes' \
@@ -59,7 +59,7 @@ regional_check() {
   ddb="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ENDPOINT/" \
         -H 'Content-Type: application/x-amz-json-1.0' -H 'X-Amz-Target: DynamoDB_20120810.DescribeTable' \
         -d '{"TableName":"t5-idempotency"}')"
-  event "servicios regionales: SQS HTTP $sqs, DynamoDB HTTP $ddb"
+  event "regional services: SQS HTTP $sqs, DynamoDB HTTP $ddb"
 }
 
 PROBE_TIMEOUT_S=10
@@ -67,8 +67,8 @@ PROBE_TIMEOUT_S=10
 probe_loop() {
   local interval; interval="$(awk "BEGIN{print 1/$RATE}")"
   echo "t_ms,http_code,latency_ms" > "$CSV"
-  # Al recibir TERM deja de lanzar sondas y espera a las que siguen en vuelo,
-  # para que ninguna escriba en el CSV después de que se calcule el resumen.
+  # On TERM, stop launching probes and wait for the ones still in flight,
+  # so none of them writes to the CSV after the summary is computed.
   local stop=0
   trap 'stop=1' TERM
   while (( ! stop )); do
@@ -95,15 +95,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Escenario B — caída de AZ-a   (evidencia en $OUT)"
-event "inicio: sonda a ${RATE} req/s sobre GET $PROBE_PATH"
-curl -s -o /dev/null --max-time 90 "$API_BASE_URL$PROBE_PATH" || true   # calienta una instancia
+echo "Scenario B — AZ-a outage   (evidence in $OUT)"
+event "start: probing at ${RATE} req/s on GET $PROBE_PATH"
+curl -s -o /dev/null --max-time 90 "$API_BASE_URL$PROBE_PATH" || true   # warms up an instance
 probe_loop & PROBE_PID=$!
 sleep "$PRE_S"
 
 regional_check
 victims="$(docker ps -q --filter 'name=floci-aws-t5-')"
-event "FALLA AZ-a: se matan $(echo "$victims" | grep -c . || true) instancias Lambda calientes"
+event "AZ-a FAILURE: killing $(echo "$victims" | grep -c . || true) warm Lambda instances"
 [[ -n "$victims" ]] && docker kill $victims >/dev/null
 KILL_MS=$(( $(now_ms) - T0 ))
 DB_DOWN_MS=-1
@@ -111,27 +111,27 @@ DB_BACK_MS=-1
 if [[ "$AZ_INCLUDES_DB" == "true" ]]; then
   docker stop -t 0 t5-postgres >/dev/null
   DB_DOWN_MS=$(( $(now_ms) - T0 ))
-  event "FALLA AZ-a: writer de PostgreSQL detenido (simula failover de ${DOWN_S}s hacia otra AZ)"
+  event "AZ-a FAILURE: PostgreSQL writer stopped (simulates a ${DOWN_S}s failover to another AZ)"
 fi
 
-regional_check   # durante la falla: SQS y DynamoDB deben seguir respondiendo
+regional_check   # during the failure: SQS and DynamoDB must keep responding
 
 if [[ "$AZ_INCLUDES_DB" == "true" ]]; then
-  # Duerme solo lo que falta para completar DOWN_S desde que se detuvo la BD.
+  # Sleep only for the time remaining to complete DOWN_S since the DB was stopped.
   remaining_ms=$(( DOWN_S * 1000 - ($(now_ms) - T0 - DB_DOWN_MS) ))
   (( remaining_ms > 0 )) && sleep "$(awk "BEGIN{print $remaining_ms/1000}")"
   docker start t5-postgres >/dev/null
   until docker exec t5-postgres pg_isready -q -U t5app -d payments 2>/dev/null; do sleep 0.2; done
   DB_BACK_MS=$(( $(now_ms) - T0 ))
-  event "RECUPERACIÓN: PostgreSQL disponible de nuevo (standby promovido)"
+  event "RECOVERY: PostgreSQL available again (standby promoted)"
 fi
 PHASE_END_MS=$(( DB_BACK_MS >= 0 ? DB_BACK_MS : $(now_ms) - T0 ))
 
 sleep "$POST_S"
 stop_probe
-event "fin de la observación"
+event "end of observation"
 
-# Resumen ---------------------------------------------------------------------
+# Summary ---------------------------------------------------------------------
 python3 - "$CSV" "$KILL_MS" "$PHASE_END_MS" "$DB_DOWN_MS" "$DB_BACK_MS" "$OUT/summary.txt" <<'PY'
 import csv, sys
 path = sys.argv[1]
@@ -146,19 +146,19 @@ after = [r for r in rows if r[0] >= phase_end_ms]
 first_ok_after_kill = next((r for r in rows if r[0] >= kill_ms and ok(r[1])), None)
 fails = [r for r in rows if not ok(r[1])]
 lines = [
-    "Escenario B — resumen [Medido en el prototipo local]",
-    f"peticiones totales: {len(rows)}   fallidas (5xx/timeout): {len(fails)}",
-    f"línea base   : {len(before)} req, p95 {p95([r[2] for r in before])} ms",
-    f"durante falla: {len(during)} req, fallidas {sum(not ok(r[1]) for r in during)}, p95 {p95([r[2] for r in during])} ms",
-    f"después      : {len(after)} req, fallidas {sum(not ok(r[1]) for r in after)}, p95 {p95([r[2] for r in after])} ms",
-    "primera respuesta válida tras la falla: " + (
-        f"{(first_ok_after_kill[0] - kill_ms) / 1000:.1f} s después (nueva instancia Lambda, incluye cold start)"
-        if first_ok_after_kill else "ninguna"),
-    (f"ventana de BD caída: {(db_back_ms - db_down_ms) / 1000:.1f} s (incluye el arranque de PostgreSQL)"
-     if db_down_ms >= 0 else "BD: no se detuvo (AZ_INCLUDES_DB=false, writer en una AZ sana)"),
-    "códigos: " + ", ".join(f"{c}={sum(1 for r in rows if r[1] == c)}" for c in sorted({r[1] for r in rows})),
+    "Scenario B — summary [Measured on the local prototype]",
+    f"total requests: {len(rows)}   failed (5xx/timeout): {len(fails)}",
+    f"baseline     : {len(before)} req, p95 {p95([r[2] for r in before])} ms",
+    f"during outage: {len(during)} req, failed {sum(not ok(r[1]) for r in during)}, p95 {p95([r[2] for r in during])} ms",
+    f"after        : {len(after)} req, failed {sum(not ok(r[1]) for r in after)}, p95 {p95([r[2] for r in after])} ms",
+    "first valid response after the failure: " + (
+        f"{(first_ok_after_kill[0] - kill_ms) / 1000:.1f} s later (new Lambda instance, includes cold start)"
+        if first_ok_after_kill else "none"),
+    (f"DB outage window: {(db_back_ms - db_down_ms) / 1000:.1f} s (includes PostgreSQL startup)"
+     if db_down_ms >= 0 else "DB: not stopped (AZ_INCLUDES_DB=false, writer in a healthy AZ)"),
+    "status codes: " + ", ".join(f"{c}={sum(1 for r in rows if r[1] == c)}" for c in sorted({r[1] for r in rows})),
 ]
 open(out, "w").write("\n".join(lines) + "\n")
 print("\n" + "\n".join(lines))
 PY
-echo -e "\nArchivos: $CSV  $EVENTS  $OUT/summary.txt"
+echo -e "\nFiles: $CSV  $EVENTS  $OUT/summary.txt"

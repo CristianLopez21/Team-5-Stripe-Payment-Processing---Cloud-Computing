@@ -1,5 +1,114 @@
-% OWNER: P1 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Revised Cloud Architecture}
 \label{sec:06-revised-cloud-architecture}
 
-% TODO
+\subsection{Revised Production Topology}
+The proposed production topology retains the regional, three-AZ cell from Delivery~3. The
+following diagram shows the payment and durable-event path; it is a design view, not a deployment
+or measurement from the Floci prototype.
+
+\begin{figure}[ht]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=2.4cm,minimum height=0.8cm,fill=white},
+  data/.style={box,fill=gray!12},
+  new/.style={box,draw=orange!80!black,very thick,fill=orange!10},
+  zone/.style={draw,dashed,rounded corners=4pt,inner sep=7pt},
+  flow/.style={-{Stealth[length=2mm]},thick},
+  aux/.style={densely dotted,thick},
+]
+% Edge
+\node[new] (client) at (-4.6,10.2) {Merchant client\\retry + \texttt{Retry-After}\\same Idempotency-Key};
+\node[box] (r53) at (1.2,10.2) {Route 53 + CloudFront\\+ WAF / Shield};
+\node[box] (apigw) at (6.4,10.2) {API Gateway\\(VPC Link)};
+\draw[flow] (client) -- (r53); \draw[flow] (r53) -- (apigw);
+
+% Three AZ columns
+\foreach \i/\x in {a/0,b/6.4,c/12.8}{
+  \node[box] (alb\i) at (\x,7.8) {ALB node};
+  \node[box] (edge\i) at (\x-1.35,6.4) {Edge Gateway\\tasks};
+  \node[box] (pay\i) at (\x-1.35,5.0) {Payment Orch.\\+ Fraud tasks};
+  \node[box] (wrk\i) at (\x+1.35,5.0) {Ledger, webhook\\consumer tasks};
+  \draw[flow] (alb\i) -- (edge\i); \draw[flow] (edge\i) -- (pay\i);
+  \draw[flow] (pay\i) -- (pay\i |- 3.85,3.85);
+  \draw[flow] (wrk\i) -- (wrk\i |- 3.85,3.85);
+}
+\node[data,minimum width=15.4cm] (proxy) at (6.4,3.5) {RDS Proxy (per Aurora cluster) --- connections survive a writer failover};
+\node[data] (aur_a) at (0,2.0) {Aurora writer};
+\node[data] (aur_b) at (6.4,2.0) {Aurora replica};
+\node[data] (aur_c) at (12.8,2.0) {Aurora replica};
+\draw[flow] (proxy.south -| aur_a) -- (aur_a);
+\draw[aux] (aur_a) -- node[below,font=\scriptsize]{six-copy storage, 3 AZs} (aur_b);
+\draw[aux] (aur_b) -- (aur_c);
+\foreach \i/\n in {a/AZ-a,b/AZ-b,c/AZ-c}{
+  \node[zone,fit=(alb\i)(edge\i)(wrk\i)(aur_\i),label={[font=\small\bfseries,anchor=north west]north west:\n}] (z\i) {};
+}
+\draw[flow] (apigw) -- (albb);
+
+% Regional services
+\node[data] (ddb) at (19.0,7.8) {DynamoDB\\idempotency (DS-03)\\deliveries (DS-09)};
+\node[box] (msk) at (19.0,6.2) {MSK event log\\(brokers in 3 AZs)\\Debezium outbox};
+\node[box] (sqs) at (19.0,4.6) {SQS work queues\\+ DLQs};
+\node[new] (sched) at (19.0,3.1) {Webhook retry\\scheduler (72\,h)\\DLQ depth alarms};
+\node[data] (kms) at (19.0,1.6) {KMS / CloudHSM\\Secrets Manager};
+\node[zone,fit=(ddb)(kms),label={[font=\small\bfseries]above:Regional services}] (reg) {};
+\draw[flow] (zc.east |- ddb) -- (ddb.west);
+\draw[flow] (aur_c.east) -- ++(1.4,0) |- (msk.west);
+\draw[flow] (msk) -- (sqs);
+\draw[flow] (sqs.west) -- (zc.east |- sqs);
+\draw[flow] (sched) -- (sqs);
+
+% Resilience controls added in Delivery 4
+\node[new] (arc) at (-4.6,7.8) {ARC zonal shift\\+ autoshift};
+\draw[flow,orange!80!black] (arc) -- (za.west |- arc);
+\node[new] (fis) at (-4.6,5.0) {AWS FIS\\monthly game day\\(scenarios A, B, C)};
+\draw[flow,orange!80!black,densely dashed] (fis) -- (za.west |- fis);
+\node[box,fill=gray!5,align=left,font=\scriptsize] at (-4.6,3.0) {N$-$1: each AZ carries\\50\,\% of the peak;\\two AZs carry 100\,\%};
+\node[draw=orange!80!black,very thick,fill=orange!10,minimum width=0.8cm,minimum height=0.4cm,label={[font=\scriptsize]right:Delivery~4 change}] at (-5.6,1.0) {};
+\end{tikzpicture}%
+}
+\caption{Revised production architecture of the us-east-1 cell (one of the D3 regional cells).
+Each AZ holds the same task tiers in private subnets; Aurora keeps one writer and two replicas
+on a six-copy storage volume across the three AZs. Orange boxes are the changes introduced by
+the Delivery~4 findings: ARC zonal shift (Scenario~B), client retries with the same
+idempotency key and \texttt{Retry-After} (Scenarios~A and~C), the webhook retry scheduler and
+DLQ alarms (ADR-D4-05), and monthly FIS game days. The Floci prototype implements the
+payment and event path of this figure with Lambda, SQS and one PostgreSQL instance
+(Section~\ref{sec:02-prototype-description}).}
+\label{fig:revised-cloud-architecture}
+\end{figure}
+
+\subsection{Changes Driven by Delivery~4 Findings}
+\begin{center}
+\small
+\begin{tabular}{p{3.0cm}p{5.0cm}p{5.8cm}}
+\toprule
+Area & Revised design decision & Finding and source \\
+\midrule
+Zonal routing & Retain the three-AZ ALB and add an ARC zonal-shift runbook for a degraded but responsive AZ. & Scenario~B is a local container/DB interruption and does not test AZ routing; the zonal-shift runbook is rehearsed in the proposed FIS game day. \\
+Retries & Bound retries, use exponential backoff/jitter, honor \texttt{Retry-After}, and reuse the idempotency key on retryable errors. & Scenario~A Run~2 had one 20.666\,s request recovered after the 20\,s lease; Scenario~C had transient 503s during DB outage. Local evidence: chaos-A Run~2 and chaos-C Run. \\
+Connection management & Retain RDS Proxy per Aurora cluster; size and monitor pools against task counts and failover reconnection. & D3 already includes RDS Proxy in the design (Section~5.2.3); local prototype uses one PostgreSQL container and does not test proxy behavior. \\
+Health checks & Retain D3's \texttt{/healthz} interval/timeout and two-check threshold initially; tune only after an AWS game day measures detection and false positives. & D3 Section~7.5 defines 10\,s interval, 5\,s timeout and two unhealthy checks. Scenario~B demonstrates that Floci's injection timing is not equivalent to ALB detection. \\
+Compute sizing & Keep D3's sizing: 87--834 Fargate tasks in the cell at 1$\times$ and about 16,000 at the 20$\times$ peak, placed N$-$1 across three AZs. Use local load results only to plan follow-up measurement, not to scale AWS capacity. & D3 Sections~3.2 and~9.1 specify sizing. Floci recorded 20\,req/s p95 of 9.88--12.05\,s and observed a proliferation of Lambda containers at 40\,req/s, but did not identify a reproducible bottleneck; emulator throughput is not production demand capacity. \\
+Networking & Preserve three-AZ subnets and zonal NAT/endpoints from D3. Re-check IP and connection quotas when compute and database sizing are changed. & D3 Sections~3.6 and~4.6 document task/IP and per-AZ network sizing; no AWS network failure or saturation was measured in this prototype. \\
+Data and recovery & Retain three-instance Aurora clusters, RDS Proxy, and D3's sub-30\,s promotion target as a design target; verify NFR-07 RPO\,=\,0 and RTO with an AWS write-path game day. & D1 NFR-07 p.~24; D3 Section~5.2.3. Scenario~C confirms local outbox/ledger recovery only, not Aurora failover. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Capacity, RTO, and RPO Gaps}
+D3 provisions each AZ to carry half of the regional peak, so the three-AZ cell is sized at
+150\,\% of peak and two surviving AZs retain full peak capacity (D3, Section~3.2). D3's
+cell runs 87--834 tasks at 1$\times$ and about 16,000 at the 20$\times$ peak (D3, Table~8 and Section~9.2). For data,
+D3 specifies three Aurora instances per cluster and a below-30\,s failover target
+(Section~5.2.3); this target is not an AWS guarantee or a Delivery~4 measurement. NFR-07's
+zero-RPO requirement applies to acknowledged financial records (Delivery~1, p.~24), but
+the Floci test cannot certify the production quorum, cross-service idempotency recovery, or
+the effect of a regional failure; for those, the report relies on the D3 design and the AWS documentation.
+
+The local stepped-load run recorded severe latency and errors at 40\,req/s; the prototype
+services stopped before the 80\,req/s step. The run did not identify a reproducible host or
+service bottleneck and does not change D3 production sizing. See
+Section~\ref{sec:03-prototype-evidence} and
+\path{delivery_4/evidence/saturation-20261202-1929/}.

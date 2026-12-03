@@ -1,0 +1,10 @@
+Webhook retry window — measured in the local prototype
+payment_id: pay_01M8WY6WPX1QFW0NXY3ENYZDWD
+delivery attempts received by the failing endpoint: 5
+time from payment to dead-letter: 313 s
+designed schedule: retries after 30, 60, 120, 240 s (maxReceiveCount 5) = 450 s + processing
+observed: attempts at about t+2, 62, 123, 184 and 245 s (one per 60 s queue visibility timeout), then dead-lettered.
+note: Floci accepts ChangeMessageVisibility (no warning logged) but its event source mapping redelivers on the
+queue's 60 s visibility timeout, so the backoff schedule is not observable locally. On AWS the function-set
+visibility applies: the corrected schedule retries for about 450 s; the previous 2/4/8/16 s schedule would have
+dead-lettered after about 30 s.

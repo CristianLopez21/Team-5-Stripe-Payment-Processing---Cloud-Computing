@@ -1,21 +1,21 @@
-# API REST pública (contracts/openapi.yaml):
+# Public REST API (contracts/openapi.yaml):
 #   POST /v1/payments
 #   GET  /v1/payments/{payment_id}
-# Ambas con integración AWS_PROXY hacia t5-payment-api.
+# Both use AWS_PROXY integration to t5-payment-api.
 
 resource "aws_api_gateway_rest_api" "payments" {
   name        = "t5-payments-api"
-  description = "Prototipo UC-01 Make a Payment"
+  description = "UC-01 Make a Payment prototype"
 
-  # En Floci fija el ID para que la URL no cambie entre despliegues.
+  # In Floci, pins the ID so the URL does not change between deployments.
   tags = var.use_emulator ? { "floci:override-id" = "t5api" } : {}
 
   endpoint_configuration {
     types = ["REGIONAL"]
   }
 
-  # Floci consume la etiqueta floci:override-id y no la devuelve; sin esto cada apply
-  # vería un cambio de tags y forzaría un redeploy de la API.
+  # Floci consumes the floci:override-id tag and does not return it; without this every apply
+  # would see a tag change and force an API redeploy.
   lifecycle {
     ignore_changes = [tags, tags_all]
   }
@@ -52,7 +52,7 @@ resource "aws_api_gateway_method" "m" {
   rest_api_id   = aws_api_gateway_rest_api.payments.id
   resource_id   = each.value.resource_id
   http_method   = each.value.http_method
-  authorization = "NONE" # la autenticación (DS-08) queda fuera del corte vertical
+  authorization = "NONE" # authentication (DS-08) is out of scope for the vertical slice
 }
 
 resource "aws_api_gateway_integration" "m" {
@@ -77,8 +77,8 @@ resource "aws_lambda_permission" "apigw" {
 resource "aws_api_gateway_deployment" "payments" {
   rest_api_id = aws_api_gateway_rest_api.payments.id
 
-  # Redeploy cuando cambien rutas o integraciones. Solo campos estables: hashear los objetos
-  # completos incluye atributos que el refresh rellena y forzaría un redeploy en cada plan.
+  # Redeploy when routes or integrations change. Stable fields only: hashing the whole objects
+  # includes attributes filled in by refresh and would force a redeploy on every plan.
   triggers = {
     redeploy = sha1(jsonencode([
       aws_api_gateway_resource.payments.id,

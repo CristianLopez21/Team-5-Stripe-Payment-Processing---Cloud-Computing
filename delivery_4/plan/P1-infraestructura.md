@@ -85,8 +85,8 @@
   - Red (huecos detectados en B).
   - Infraestructura de datos (huecos de RTO y RPO detectados en C).
   - Correspondencia entre el prototipo y la producción (Lambda ↔ Fargate, SQS ↔ MSK, RDS ↔ Aurora).
-- **08 Final Cost Breakdown:** parte del §10 de la D3. Incluye costo mensual inicial, costo a 20× y **delta de cada mejora de resiliencia** (por ejemplo Multi-AZ, réplicas, RDS Proxy), justificando cada una contra el 99.999 %.
+- **08 Final Cost Breakdown:** parte del §10 de la D3. Incluye costo mensual inicial, costo a 20× y **delta de cada mejora de resiliencia** (por ejemplo Multi-AZ, réplicas, RDS Proxy), con cálculos para ambos valores de D1: 99.99 % (NFR-06, p. 24) y 99.999 % (WL-05, p. 25). El valor autoritativo sigue pendiente de confirmación.
 - **04b Scenario B** con la plantilla de escenario (ver `00-overview.md` §8).
 
 ## Preguntas de defensa que debes dominar
-¿Qué hace Floci y en qué se diferencia de AWS real? ¿Qué cambia con `use_emulator=false`? ¿Por qué cada Lambda tiene su rol IAM? ¿Qué pasa si se cae la AZ que tiene el writer de Aurora? ¿Cuánto cuesta pasar de una AZ a Multi-AZ y por qué vale la pena con un SLA de 99.999 %?
+¿Qué hace Floci y en qué se diferencia de AWS real? ¿Qué cambia con `use_emulator=false`? ¿Por qué cada Lambda tiene su rol IAM? ¿Qué pasa si se cae la AZ que tiene el writer de Aurora? ¿Cuánto cuesta pasar de una AZ a Multi-AZ y cómo cambia su costo-efectividad bajo los dos valores de D1 (99.99 % y 99.999 %)?

@@ -1,1 +1,1 @@
-# boto3 viene incluido en el runtime de Lambda; no listarlo aquí.
+# boto3 is included in the Lambda runtime; do not list it here.

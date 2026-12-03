@@ -322,9 +322,11 @@ class WebhookWorkerTests(unittest.TestCase):
         extend.assert_called_once()
 
     def test_backoff_grows_exponentially_and_is_capped(self):
-        self.assertEqual(webhook._backoff_seconds(1), 2)
-        self.assertEqual(webhook._backoff_seconds(2), 4)
-        self.assertEqual(webhook._backoff_seconds(3), 8)
+        self.assertEqual(webhook._backoff_seconds(1), 30)
+        self.assertEqual(webhook._backoff_seconds(2), 60)
+        self.assertEqual(webhook._backoff_seconds(3), 120)
+        self.assertEqual(webhook._backoff_seconds(4), 240)
+        self.assertEqual(webhook._backoff_seconds(5), webhook._MAX_BACKOFF_S)
         self.assertEqual(webhook._backoff_seconds(20), webhook._MAX_BACKOFF_S)
 
 

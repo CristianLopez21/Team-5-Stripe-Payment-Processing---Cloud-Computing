@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://team5.local/contracts/payment-event.json",
-  "title": "PaymentEvent (STATUS: DRAFT)",
-  "description": "Cuerpo de cada mensaje en la cola payment-events y en outbox.payload. Producido por P2 (payment_api) y por P3 (outbox_relay, que reenvía el payload tal cual); consumido por P3 (ledger_worker). El ledger_worker publica en notifications el mismo evento con el campo 'ledger_journal_id' añadido.",
+  "title": "PaymentEvent (STATUS: FROZEN v1.0)",
+  "description": "Body of every message in the payment-events queue and in outbox.payload. Produced by P2 (payment_api) and by P3 (outbox_relay, which forwards the payload as is); consumed by P3 (ledger_worker). The ledger_worker publishes the same event to notifications with the 'ledger_journal_id' field added.",
   "type": "object",
   "required": ["event_id", "event_type", "schema_version", "payment_id", "seller_id", "amount_minor", "currency", "status", "occurred_at", "trace_id"],
   "additionalProperties": false,
   "properties": {
-    "event_id": { "type": "string", "description": "UUID v4. Clave de deduplicación (processed_events). Igual a outbox.event_id." },
+    "event_id": { "type": "string", "description": "UUID v4. Deduplication key (processed_events). Equal to outbox.event_id." },
     "event_type": { "type": "string", "enum": ["payment.authorized", "payment.failed", "payment.pending", "payment.requires_review"] },
     "schema_version": { "type": "integer", "const": 1 },
     "payment_id": { "type": "string", "pattern": "^pay_" },
@@ -18,7 +18,7 @@
     "failure_reason": { "type": ["string", "null"] },
     "occurred_at": { "type": "string", "format": "date-time" },
     "trace_id": { "type": "string" },
-    "ledger_journal_id": { "type": "string", "description": "Solo en la cola notifications (lo añade ledger_worker)." }
+    "ledger_journal_id": { "type": "string", "description": "Only in the notifications queue (added by ledger_worker)." }
   },
   "examples": [
     {

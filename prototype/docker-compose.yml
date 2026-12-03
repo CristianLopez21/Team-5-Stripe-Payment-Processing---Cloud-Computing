@@ -1,26 +1,26 @@
-# Entorno local del prototipo (dueño: P1).
-# Floci emula AWS en :4566. Lambda corre en contenedores que Floci crea en la red t5-net,
-# así que desde dentro de una Lambda los servicios se alcanzan por nombre: floci, postgres, webhook-receiver.
+# Local environment for the prototype (owner: P1).
+# Floci emulates AWS on :4566. Lambda runs in containers that Floci creates on the t5-net network,
+# so from inside a Lambda the services are reachable by name: floci, postgres, webhook-receiver.
 name: t5
 
 services:
   floci:
-    image: floci/floci:2.5.0          # versión fijada a propósito; no usar latest
+    image: floci/floci:2.5.0          # version pinned on purpose; do not use latest
     container_name: t5-floci
     ports:
       - "4566:4566"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
-      FLOCI_HOSTNAME: floci                       # URLs de SQS como http://floci:4566/...
-      FLOCI_SERVICES_DOCKER_NETWORK: t5-net       # red de los contenedores Lambda
+      FLOCI_HOSTNAME: floci                       # SQS URLs like http://floci:4566/...
+      FLOCI_SERVICES_DOCKER_NETWORK: t5-net       # network for the Lambda containers
       FLOCI_DEFAULT_REGION: us-east-1
-      FLOCI_RUN_AS_ROOT: "true"                   # el socket de Docker del host suele ser solo de root/grupo docker
+      FLOCI_RUN_AS_ROOT: "true"                   # the host Docker socket is usually restricted to root/the docker group
     networks: [t5-net]
 
-  # PostgreSQL 16: representa DS-02 (pagos + outbox) y DS-04 (ledger) en una sola instancia
-  # (ADR-D4-02). Se usa este contenedor en lugar de Floci RDS para que el Escenario C
-  # pueda detenerlo con `docker stop t5-postgres` de forma determinista.
+  # PostgreSQL 16: represents DS-02 (payments + outbox) and DS-04 (ledger) in a single instance
+  # (ADR-D4-02). This container is used instead of Floci RDS so that Scenario C
+  # can stop it deterministically with `docker stop t5-postgres`.
   postgres:
     image: postgres:16.4-alpine
     container_name: t5-postgres
@@ -37,8 +37,8 @@ services:
       retries: 30
     networks: [t5-net]
 
-  # Receptor de webhooks de prueba: responde 200 y escribe cada petición en su log
-  # (`docker logs t5-webhook-receiver`). Con WEBHOOK_FAIL=1 responde 500 para probar reintentos.
+  # Test webhook receiver: responds 200 and writes each request to its log
+  # (`docker logs t5-webhook-receiver`). With WEBHOOK_FAIL=1 it responds 500 to test retries.
   webhook-receiver:
     image: python:3.12-alpine
     container_name: t5-webhook-receiver

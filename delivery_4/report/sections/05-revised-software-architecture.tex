@@ -1,4 +1,3 @@
-% OWNER: P2 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Revised Software Architecture}
 \label{sec:05-revised-software-architecture}
 
@@ -22,7 +21,7 @@ defined in Delivery~3. \\
 Network Gateway & \texttt{t5-bank-sim} & Replaces external acquiring/banking integrations with
 deterministic test tokens and configurable latency, error, and timeout injection. \\
 Payment Store / Event Publisher & PostgreSQL \texttt{payments} and \texttt{outbox} & Stores the
-payment and its durable event. The API publishes to SQS after commit; the outbox relay owned by P3
+payment and its durable event. The API publishes to SQS after commit; the scheduled outbox relay
 is the recovery path if direct publication fails. \\
 \bottomrule
 \end{tabular}
@@ -50,7 +49,7 @@ distributed transaction across PostgreSQL, DynamoDB, and SQS.
         PostgreSQL before any service is called again.
   \item \textbf{Event delivery.} After PostgreSQL commits, the API attempts to publish the
         outbox payload to \texttt{t5-payment-events}. A failed send does not undo the payment;
-        P3's scheduled relay can publish the unsent row later.
+        the scheduled relay can publish the unsent row later.
   \item \textbf{At-least-once edge.} If SQS accepts a message but the API cannot mark
         \texttt{outbox.sent\_at}, the relay may publish the same event again. Consumers must
         deduplicate using \texttt{event\_id}; this is not an exactly-once transport guarantee.
@@ -59,9 +58,9 @@ distributed transaction across PostgreSQL, DynamoDB, and SQS.
         for the lease and then reconciles PostgreSQL. A missing payment row can be safely
         reprocessed with the reserved payment ID. A row still marked \texttt{processing} becomes
         \texttt{pending}, with its outbox event inserted atomically; the bank authorization is
-        never repeated. A terminal row is used to rebuild and save the original response. The
-        proposed contract amendment is still a draft and must be submitted as a contracts-only PR
-        and approved by the affected owners before the code change is merged.
+        never repeated. A terminal row is used to rebuild and save the original response. Any
+        change to lease duration or recovery semantics must preserve the shared idempotency
+        contract between the client, payment API, and persistence layer.
 \end{itemize}
 
 For the local prototype, PostgreSQL runs as a single Docker container so Scenario~C can stop it
@@ -113,16 +112,16 @@ The API's local deterministic fraud rules and bank simulator validate control fl
 establish production fraud accuracy or bank-network behavior. The transactional outbox protects
 against losing an event after a committed payment, while SQS and the relay provide at-least-once
 delivery. The separation between the PostgreSQL transaction and DynamoDB idempotency reservation
-leaves a recoverable-state problem after abrupt termination; the final design must define how
-stale reservations are reconciled without repeating an uncertain bank authorization.
+leaves a recoverable-state problem after abrupt termination; the final design reconciles stale
+reservations through the idempotency lease described above, without repeating an uncertain bank
+authorization.
 
 Scenario~A observed an in-flight \texttt{processing} payment before terminating a container. Of 16
 requests, all returned HTTP 201; one needed three attempts and 20.666\,s for lease-based recovery
 to \texttt{pending}. The post-termination p95 was 3,185\,ms, no payment remained
 \texttt{processing}, and no duplicate key was found
-\textbf{[Measured; evidence: \texttt{delivery\_4/evidence/chaos-a/20261201-171031/}]}.
-The P2 integration suite also exercised recovery with and without a PostgreSQL payment row, all
+\textbf{[Measured; evidence: \path{delivery_4/evidence/chaos-a/20261201-171031/}]}.
+The integration test suite also exercised recovery with and without a PostgreSQL payment row, all
 terminal payment outcomes, replay and hash conflict, ten concurrent same-key requests, and a
-PostgreSQL outage/recovery. Remaining quantitative results for the overall prototype, including
-P3 processing and end-to-end load, must come from the other owners' tests and must not be inferred
-from this architecture description.
+PostgreSQL outage/recovery. Quantitative results for the asynchronous path and for load are reported in
+Sections~\ref{sec:04c-scenario-c} and~\ref{sec:07-quantitative-analysis}.

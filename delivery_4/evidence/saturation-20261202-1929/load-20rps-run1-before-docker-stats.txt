@@ -1,0 +1,21 @@
+CONTAINER ID   NAME                                   CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O         PIDS
+fe34d077c10d   floci-aws-t5-webhook-worker-039a2156   0.00%     37.97MiB / 256MiB     14.83%    50.4kB / 65.2kB   12.3kB / 28.7kB   2
+947ea899725d   floci-aws-t5-ledger-worker-fecae8fa    0.00%     44.43MiB / 256MiB     17.36%    88.4kB / 97kB     5.62MB / 979kB    2
+               --                                     --        -- / --               --        --                --                --
+da86a59b6f36   floci-aws-t5-bank-sim-dba5d8c1         0.00%     7.133MiB / 256MiB     2.79%     7.86kB / 1.28kB   0B / 4.1kB        2
+a3dbdbe6dbb4   floci-aws-t5-bank-sim-9437ff62         0.01%     7.137MiB / 256MiB     2.79%     8.07kB / 1.28kB   0B / 4.1kB        2
+0f3a26724fb0   floci-aws-t5-fraud-scoring-8e46700e    0.01%     6.965MiB / 256MiB     2.72%     7.97kB / 1.21kB   0B / 4.1kB        2
+4dde09ed67b9   floci-aws-t5-bank-sim-0f451930         0.01%     7.145MiB / 256MiB     2.79%     8.53kB / 1.28kB   0B / 4.1kB        2
+085b19637d0c   floci-aws-t5-fraud-scoring-b8f51fc5    0.00%     6.973MiB / 256MiB     2.72%     8.47kB / 1.21kB   0B / 4.1kB        2
+53f61ab2ee4a   floci-aws-t5-bank-sim-c94e494d         0.00%     16.63MiB / 256MiB     6.50%     8.66kB / 1.28kB   10.2MB / 4.1kB    2
+b5ee26bdd623   floci-aws-t5-fraud-scoring-bf83ae4f    0.00%     6.973MiB / 256MiB     2.72%     8.64kB / 1.21kB   0B / 4.1kB        2
+40e5229a9c79   floci-aws-t5-fraud-scoring-4ebacaf0    0.01%     6.965MiB / 256MiB     2.72%     8.6kB / 1.21kB    0B / 4.1kB        2
+f2cf270adc1f   floci-aws-t5-payment-api-1e2a5cbb      0.00%     48.23MiB / 256MiB     18.84%    22.5kB / 19kB     258kB / 1.01MB    2
+e5189f948509   floci-aws-t5-payment-api-ec1b93d0      0.00%     48.45MiB / 256MiB     18.93%    23.7kB / 19.1kB   565kB / 1.01MB    2
+2c9992b72bd5   floci-aws-t5-payment-api-b0e7675c      0.01%     48.48MiB / 256MiB     18.94%    23.4kB / 19kB     647kB / 1.01MB    2
+f8557dce029a   floci-aws-t5-payment-api-ed71761a      0.00%     48.25MiB / 256MiB     18.85%    24.1kB / 19.1kB   303kB / 1.01MB    2
+817683b9e08f   floci-aws-t5-outbox-relay-70410770     0.01%     38.6MiB / 256MiB      15.08%    450kB / 385kB     0B / 975kB        2
+94dd87516f9c   t5-webhook-receiver                    0.02%     12.55MiB / 7.758GiB   0.16%     1.23MB / 650kB    782kB / 1.81MB    1
+3539bbe05951   t5-postgres                            3.99%     43.22MiB / 7.758GiB   0.54%     12MB / 10.3MB     15.5MB / 60.2MB   12
+e3fc2dc1929f   t5-floci                               0.67%     551.4MiB / 7.758GiB   6.94%     24.5MB / 16.9MB   85.3MB / 20.1MB   127
+455dc80cc375   lab-victim                             0.00%     13.7MiB / 7.758GiB    0.17%     1.7kB / 126B      17.4MB / 762kB    12

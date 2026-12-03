@@ -1,5 +1,96 @@
-% OWNER: P4 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Prototype Description}
 \label{sec:02-prototype-description}
 
-% TODO
+\subsection{Vertical Slice}
+The prototype implements UC-01, Make a Payment, with the following local flow:
+
+\begin{figure}[ht]
+\centering
+\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners,align=center,minimum width=2.55cm,
+    minimum height=0.78cm,font=\small},
+  store/.style={box,fill=gray!10},
+  flow/.style={-{Stealth[length=2mm]},thick},
+  node distance=8mm and 9mm
+]
+\node[box] (client) {Client};
+\node[box,right=of client] (gateway) {API Gateway};
+\node[box,right=of gateway] (api) {payment-api};
+\node[store,above right=of api] (idem) {DynamoDB\\idempotency};
+\node[box,below=of api] (sync) {fraud-scoring\\+ bank-sim};
+\node[store,below=of sync] (payments) {PostgreSQL\\payments + outbox};
+\node[box,right=of payments] (relay) {outbox-relay};
+\node[box,right=of relay] (events) {SQS\\payment-events};
+\node[box,right=of events] (ledger) {ledger-worker};
+\node[store,below=of ledger] (ledgerdb) {PostgreSQL\\ledger};
+\node[box,right=of ledger] (notifications) {SQS\\notifications};
+\node[box,right=of notifications] (webhook) {webhook-worker};
+\node[store,below=of webhook] (delivery) {DynamoDB\\deliveries};
+\node[box,right=of webhook] (seller) {Seller endpoint};
+\draw[flow] (client) -- (gateway);
+\draw[flow] (gateway) -- (api);
+\draw[flow] (api) -- (idem);
+\draw[flow] (api) -- (sync);
+\draw[flow] (api) -- (payments);
+\draw[flow] (payments) -- (events);
+\draw[flow] (relay) -- (events);
+\draw[flow] (events) -- (ledger);
+\draw[flow] (ledger) -- (ledgerdb);
+\draw[flow] (ledger) -- (notifications);
+\draw[flow] (notifications) -- (webhook);
+\draw[flow] (webhook) -- (delivery);
+\draw[flow] (webhook) -- (seller);
+\end{tikzpicture}%
+}
+\caption{Local vertical slice of UC-01 Make a Payment as deployed on Floci.}
+\label{fig:prototype-vertical-slice}
+\end{figure}
+
+The public interface is defined by \texttt{prototype/contracts/openapi.yaml}. It exposes
+\texttt{POST /v1/payments} and a GET endpoint for retrieving a payment by ID. Creation accepts
+integer minor units and an idempotency key. A replay returns the original 201 or 402 status
+with \texttt{Idempotent-Replayed: true}; a changed body under the same key returns 409.
+The client reads \texttt{API\_BASE\_URL} from its environment.
+
+\subsection{Local Implementation and Production Mapping}
+Floci emulates the AWS-facing API Gateway, Lambda, DynamoDB, SQS, and EventBridge resources.
+PostgreSQL runs in a Docker container so the database-outage scenario can be injected
+deterministically. The prototype uses six Python 3.12 Lambda functions; Delivery~3's
+production design uses Fargate as its primary compute platform, Aurora PostgreSQL, and MSK
+for the central event log. These are implementation substitutions for the local vertical
+slice, not equivalent capacity or availability claims.
+
+\begin{center}
+\small
+\begin{tabular}{p{4.0cm}p{4.0cm}p{5.7cm}}
+\toprule
+Service used in the prototype & Local implementation & Production design equivalent \\
+\midrule
+Amazon API Gateway REST API & Floci API Gateway & Amazon API Gateway and the Delivery~3 ALB/ECS service path \\
+AWS Lambda & Six Floci-managed Python functions & ECS services and workers on AWS Fargate; Lambda remains for event-triggered operations \\
+Amazon DynamoDB & Floci tables for idempotency and webhook deliveries & Amazon DynamoDB \\
+Amazon SQS & Floci payment-event and notification queues with DLQs & Amazon MSK event log plus SQS work queues and DLQs \\
+Amazon EventBridge & Floci schedule for the outbox relay & Amazon MSK Connect/Debezium CDC for production outbox publication \\
+PostgreSQL & Single local Docker container & Sharded, Multi-AZ Amazon Aurora PostgreSQL clusters with RDS Proxy \\
+Webhook receiver & Local Docker HTTP receiver & Seller-owned HTTPS webhook endpoint \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The prototype ran on Floci because no AWS Academy account was provided. The local
+emulator is not a production service or a measurement of its AWS counterpart.
+
+The transactional outbox is written in the same PostgreSQL transaction as the payment
+status. The payment API attempts direct queue publication, while the scheduled relay
+retries old unsent rows. Consumers are at-least-once and deduplicate by event ID. The
+ledger stores balanced double-entry journals; the webhook worker signs deliveries and
+records attempts in DynamoDB.
+
+\subsection{Test Client and Measurement Approach}
+The demo and scenario client use the Python standard library. A standard-library mock
+exercises the HTTP contract without infrastructure; the asynchronous load generator uses
+\texttt{httpx}. Load-test output records per-request status, attempts, latency, and payment
+ID in CSV and reports p50/p95/p99, error rate, and throughput. Performance and resilience
+values from Floci are labelled as local measurements; Delivery~1 and Delivery~3 values
+remain design inputs.
