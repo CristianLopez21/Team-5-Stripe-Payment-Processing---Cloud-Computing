@@ -1,0 +1,10 @@
+22:12:17 seller endpoint forced to HTTP 500 (WEBHOOK_FAIL=1)
+22:12:17 payment created: pay_01M8WY6WPX1QFW0NXY3ENYZDWD
+22:12:17 t+0s attempts/status: 0 none, notifications DLQ: 0
+22:12:27 t+10s attempts/status: 1 retrying, notifications DLQ: 0
+22:13:28 t+70s attempts/status: 2 retrying, notifications DLQ: 0
+22:14:28 t+131s attempts/status: 3 retrying, notifications DLQ: 0
+22:15:29 t+192s attempts/status: 4 retrying, notifications DLQ: 0
+22:16:29 t+252s attempts/status: 5 retrying, notifications DLQ: 0
+22:17:30 t+313s message moved to t5-notifications-dlq
+22:17:41 seller endpoint restored
