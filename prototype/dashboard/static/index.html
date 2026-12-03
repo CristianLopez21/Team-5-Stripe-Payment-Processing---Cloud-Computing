@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T5 Payments · Dashboard del prototipo UC-01</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">T5</span>
+    <div>
+      <strong>Pagos tipo Stripe · UC-01</strong>
+      <small>Prototipo sobre el emulador Floci · Equipo 5</small>
+    </div>
+  </div>
+  <div class="health" id="health" aria-live="polite"></div>
+  <button class="ghost" id="theme" title="Cambiar tema claro/oscuro">◐ Tema</button>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button data-tab="overview" class="active">Resumen</button>
+  <button data-tab="create">Crear pago</button>
+  <button data-tab="cases">Casos</button>
+  <button data-tab="payments">Pagos y trazas</button>
+  <button data-tab="ledger">Ledger</button>
+  <button data-tab="queues">Colas y webhooks</button>
+  <button data-tab="run">Ejecutar</button>
+  <button data-tab="evidence">Evidencia</button>
+  <button data-tab="logs">Logs</button>
+</nav>
+
+<main>
+  <!-- ======================= Resumen ======================= -->
+  <section id="tab-overview" class="tab active">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card wide">
+        <div class="card-head">
+          <h2>Arquitectura en vivo</h2>
+          <span class="muted">Los contadores se actualizan cada 3 s. Haz clic en un componente para ir a su pestaña.</span>
+        </div>
+        <div id="arch" class="arch"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Pagos por estado</h2></div>
+        <div id="by-status"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Invariantes</h2><span class="muted">Lo que los escenarios de falla deben conservar</span></div>
+        <ul class="checks" id="invariants"></ul>
+      </div>
+    </div>
+    <div class="errors" id="overview-errors"></div>
+  </section>
+
+  <!-- ======================= Crear pago ======================= -->
+  <section id="tab-create" class="tab">
+    <div class="grid2">
+      <form class="card" id="pay-form">
+        <div class="card-head"><h2>Nuevo pago</h2><span class="muted">POST /v1/payments a través de API Gateway</span></div>
+        <label>Caso predefinido
+          <select id="preset"></select>
+        </label>
+        <p class="hint" id="preset-hint"></p>
+        <div class="row">
+          <label>Vendedor (seller_id)<input id="f-seller" value="sel_123" required></label>
+          <label>Moneda<input id="f-currency" value="USD" maxlength="3" required></label>
+        </div>
+        <div class="row">
+          <label>Monto (centavos)<input id="f-amount" type="number" min="1" value="2500" required></label>
+          <label>Token de tarjeta
+            <select id="f-token">
+              <option>tok_visa_approved</option><option>tok_card_declined</option><option>tok_bank_error</option>
+              <option>tok_bank_timeout</option><option>tok_review</option><option value="">(sin token: inválido)</option>
+            </select>
+          </label>
+        </div>
+        <label>Idempotency-Key
+          <div class="inline"><input id="f-key" class="mono"><button type="button" class="ghost" id="new-key">Nueva</button></div>
+        </label>
+        <label class="check"><input type="checkbox" id="f-omit"> Enviar sin Idempotency-Key (debe responder 400)</label>
+        <div class="actions">
+          <button type="submit" class="primary">Enviar pago</button>
+          <button type="button" class="ghost" id="resend">Reenviar igual (replay)</button>
+        </div>
+        <details><summary>Equivalente con curl</summary><pre id="curl" class="mono"></pre></details>
+      </form>
+      <div class="card">
+        <div class="card-head"><h2>Respuesta</h2></div>
+        <div id="pay-result" class="empty">Envía un pago para ver la respuesta.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Historial de esta sesión</h2></div>
+      <div id="pay-history" class="empty">Sin peticiones todavía.</div>
+    </div>
+  </section>
+
+  <!-- ======================= Casos ======================= -->
+  <section id="tab-cases" class="tab">
+    <div class="card">
+      <div class="card-head">
+        <h2>Casos funcionales del contrato</h2>
+        <div class="actions"><button class="primary" id="run-cases">Ejecutar todos</button></div>
+      </div>
+      <p class="muted">Cada caso envía una petición real a la API y compara la respuesta con el contrato
+        (<code>contracts/openapi.yaml</code> y <code>contracts/internal-calls.md</code>). Haz clic en un pago para ver su traza.</p>
+      <table class="table" id="cases-table"></table>
+      <p id="cases-summary" class="summary"></p>
+    </div>
+  </section>
+
+  <!-- ======================= Pagos y trazas ======================= -->
+  <section id="tab-payments" class="tab">
+    <div class="grid-list">
+      <div class="card">
+        <div class="card-head">
+          <h2>Pagos recientes</h2>
+          <div class="actions">
+            <select id="pay-filter"><option value="">Todos los estados</option>
+              <option>authorized</option><option>pending</option><option>requires_review</option>
+              <option>failed</option><option>processing</option><option>created</option></select>
+            <button class="ghost" id="pay-refresh">Actualizar</button>
+          </div>
+        </div>
+        <div class="scroll"><table class="table clickable" id="pay-table"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Traza del pago</h2>
+          <div class="actions"><input id="trace-id" class="mono" placeholder="pay_…"><button class="ghost" id="trace-go">Buscar</button></div>
+        </div>
+        <div id="trace" class="empty">Selecciona un pago de la lista.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Ledger ======================= -->
+  <section id="tab-ledger" class="tab">
+    <div class="kpis" id="ledger-kpis"></div>
+    <div class="grid2">
+      <div class="card"><div class="card-head"><h2>Saldos por cuenta</h2><span class="muted">Partida doble: Σ débitos = Σ créditos</span></div>
+        <div class="scroll"><table class="table" id="balances"></table></div></div>
+      <div class="card"><div class="card-head"><h2>Últimos asientos</h2></div>
+        <div class="scroll" id="journals"></div></div>
+    </div>
+  </section>
+
+  <!-- ======================= Colas ======================= -->
+  <section id="tab-queues" class="tab">
+    <div class="queues" id="queue-cards"></div>
+    <div class="card">
+      <div class="card-head"><h2>Acciones</h2></div>
+      <div class="actions">
+        <button class="ghost" data-job="relay">Invocar outbox relay</button>
+        <button class="ghost" data-job="redrive-events">Redrive DLQ payment-events</button>
+        <button class="ghost" data-job="redrive-notifications">Redrive DLQ notifications</button>
+        <button class="ghost" data-job="status">Estado (floci.py status)</button>
+      </div>
+      <p class="muted">La salida aparece en la pestaña <a href="#run" data-goto="run">Ejecutar</a>.</p>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Entregas de webhooks</h2><span class="muted">Tabla DynamoDB t5-webhook-deliveries (DS-09)</span></div>
+      <div class="scroll"><table class="table" id="webhooks"></table></div>
+    </div>
+  </section>
+
+  <!-- ======================= Ejecutar ======================= -->
+  <section id="tab-run" class="tab">
+    <div class="runners" id="runners"></div>
+    <div class="card console-card">
+      <div class="card-head">
+        <h2>Consola</h2>
+        <div class="actions"><span id="job-state" class="badge">sin trabajos</span><button class="ghost" id="job-stop">Detener</button></div>
+      </div>
+      <code id="job-cmd" class="mono muted"></code>
+      <pre id="console" class="console mono"></pre>
+      <div id="job-chart"></div>
+    </div>
+  </section>
+
+  <!-- ======================= Evidencia ======================= -->
+  <section id="tab-evidence" class="tab">
+    <div class="grid-list">
+      <div class="card"><div class="card-head"><h2>Archivos</h2><button class="ghost" id="ev-refresh">Actualizar</button></div>
+        <input id="ev-filter" placeholder="Filtrar (p. ej. chaos-c, loadtest, summary)">
+        <div id="ev-tree" class="tree scroll"></div></div>
+      <div class="card"><div class="card-head"><h2 id="ev-title">Visor</h2></div>
+        <div id="ev-view" class="empty">Elige un archivo. Los CSV de latencia y de colas se grafican solos.</div></div>
+    </div>
+  </section>
+
+  <!-- ======================= Logs ======================= -->
+  <section id="tab-logs" class="tab">
+    <div class="card">
+      <div class="card-head"><h2>CloudWatch Logs de las Lambdas</h2>
+        <div class="actions">
+          <select id="log-fn"></select>
+          <input id="log-filter" placeholder="Texto a buscar (trace_id, payment_id…)">
+          <select id="log-min"><option value="10">10 min</option><option value="30" selected>30 min</option>
+            <option value="120">2 h</option><option value="1440">24 h</option></select>
+          <label class="check"><input type="checkbox" id="log-follow"> Seguir</label>
+          <button class="ghost" id="log-go">Cargar</button>
+        </div>
+      </div>
+      <pre id="log-out" class="console mono"></pre>
+    </div>
+  </section>
+</main>
+
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

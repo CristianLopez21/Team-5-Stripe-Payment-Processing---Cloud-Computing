@@ -3,7 +3,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 FN ?=
 
-.PHONY: help up deploy package schema redeploy-fn status logs invoke relay demo \
+.PHONY: help up deploy package schema redeploy-fn status logs invoke relay demo dashboard \
         test-infra chaos-a chaos-b chaos-c chaos down clean
 
 help: ## List the available targets
@@ -44,6 +44,9 @@ demo: ## Run the end-to-end flow (P4's client/demo.py)
 	@if [ -f client/demo.py ]; then set -a; source .env.generated; set +a; python3 client/demo.py; \
 	else echo "client/demo.py does not exist yet (P4). Smoke test:"; \
 	     set -a; source .env.generated; set +a; curl -s "$$API_BASE_URL/v1/payments/pay_smoke"; echo; fi
+
+dashboard: ## Web dashboard on http://127.0.0.1:8090 (DASHBOARD_PORT to change it)
+	python3 dashboard/server.py
 
 test-infra: ## Verify that all contract resources exist
 	python3 tests/p1_infra/check_resources.py

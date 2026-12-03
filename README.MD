@@ -43,8 +43,13 @@ cd prototype
 ./setup.sh          # starts Floci, PostgreSQL and the webhook receiver; deploys 42 resources
 make test-infra     # checks every resource of the contract
 make demo           # one payment followed through outbox, ledger and webhook
+make dashboard      # web dashboard on http://127.0.0.1:8090
 ./teardown.sh       # removes everything
 ```
+
+**Documentation (Spanish).** [`docs/`](docs/README.md) explains the whole project with architecture
+diagrams, every functional case with its command and expected output, the failure scenarios and
+their results, and the user guide of the dashboard.
 
 Full instructions, the test client, chaos scenarios and troubleshooting are in
 [`prototype/README.md`](prototype/README.md).
@@ -55,6 +60,7 @@ Full instructions, the test client, chaos scenarios and troubleshooting are in
 |---|---|
 | `delivery_1/` … `delivery_3/` | Reports and diagrams of Deliveries 1–3 |
 | `delivery_4/` | Final report (`group5_delivery4.pdf` and LaTeX source), evidence, work plan |
-| `prototype/` | Terraform, Lambda source, contracts, test client, chaos scenarios, tests |
+| `prototype/` | Terraform, Lambda source, contracts, test client, chaos scenarios, tests, dashboard |
+| `docs/` | Project documentation in Spanish: architecture, how to run, cases, results, dashboard, defense guide |
 
 The final state of the project is tagged `v1.0-final`.
