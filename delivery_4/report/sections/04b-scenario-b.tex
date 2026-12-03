@@ -1,5 +1,4 @@
-% OWNER: P1 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
-% Medición local Floci; no representa una caída real de AZ de AWS.
+% Local Floci measurement; it does not represent a real AWS AZ outage.
 \section{Resilience Analysis: Scenario B --- Availability Zone Failure}
 \label{sec:04b-scenario-b}
 
@@ -42,17 +41,17 @@ baseline. Evidence: \texttt{events.log}, \texttt{probe.csv}, and \texttt{summary
 \centering\scriptsize
 \begin{tabular}{p{3.1cm}p{3.5cm}p{7.1cm}}
 \toprule
-Component & D3 design & Evidence and remaining limit \\
+Component & D3 design & Evidence and scope \\
 \midrule
-ALB / ARC zonal shift & Three-AZ ALB; ARC is proposed & Not covered by the prototype; to be validated with AWS Fault Injection Service (AZ convergence and zonal-shift timing). \\
-ECS Fargate & Three-AZ N$-$1 placement & D3 budgets 87 tasks initially and 1,740 at 20$\times$. A lost AZ removes one third of equally distributed tasks; the surviving two are designed for full peak load (Sections~3.2 and~9.1). \\
-Aurora PostgreSQL & Three instances per cluster, one per AZ & D3 targets promotion below 30\,s (Section~5.2.3); actual AWS failover timing is not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-RDS Proxy & Per-cluster endpoint & D3 designs connection pooling across failover (Section~5.2.3); proxy reconnection is not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-DynamoDB & DS-03 and DS-09 & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-SQS / MSK & SQS queues and MSK event log & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-ElastiCache Valkey & DS-05 fraud-feature cache & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-Zonal network services & NAT, endpoints, and firewall distributed by AZ & Not covered by the prototype; to be validated with AWS Fault Injection Service (cross-AZ behavior). \\
-CloudHSM / KMS & Security services in the D3 design & Not covered by the prototype; to be validated with AWS Fault Injection Service (per-AZ recovery). \\
+ALB / ARC zonal shift & Three-AZ ALB; ARC is proposed & Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day (AZ convergence and zonal-shift timing). \\
+ECS Fargate & Three-AZ N$-$1 placement & D3 runs 87--834 tasks in the cell at 1$\times$ (Table~8) and about 16,000 at the 20$\times$ peak. A lost AZ removes one third of equally distributed tasks; the surviving two are designed for full peak load (Sections~3.2 and~9.1). \\
+Aurora PostgreSQL & Three instances per cluster, one per AZ & D3 targets promotion below 30\,s (Section~5.2.3); AWS documents failover typically within 30\,s with a replica. Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day. \\
+RDS Proxy & Per-cluster endpoint & D3 designs connection pooling across failover (Section~5.2.3); Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day. \\
+DynamoDB & DS-03 and DS-09 & Regional service replicated across three AZs (AWS design); Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day. \\
+SQS / MSK & SQS queues and MSK event log & SQS is regional (unaffected in the local run, queues kept their messages); MSK brokers span three AZs. Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day. \\
+ElastiCache Valkey & DS-05 fraud-feature cache & Multi-AZ replicas promote automatically; a cache loss degrades fraud features, not money. Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day. \\
+Zonal network services & NAT, endpoints, and firewall distributed by AZ & Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day (cross-AZ behavior). \\
+CloudHSM / KMS & Security services in the D3 design & Outside the emulated slice (no AWS account); covered by the proposed AWS FIS game day (per-AZ recovery). \\
 \bottomrule
 \end{tabular}
 \caption{D3 design coverage and local-evidence limits for a single-AZ failure.}
@@ -80,8 +79,8 @@ messaging-service failover were not tested here.
 Store & RPO status & Basis and limitation \\
 \midrule
 Aurora (payments, ledger, \dots) & 0 (D3 objective) & D3's three-AZ storage design is intended to support NFR-07; this prototype does not verify its AWS RPO. \\
-DynamoDB (idempotency, webhooks) & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
-SQS & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+DynamoDB (idempotency, webhooks) & 0 (AWS design) & Writes are acknowledged after replication across three AZs; outside the emulated slice. \\
+SQS & 0 (AWS design) & Messages are stored redundantly across AZs; in the local run no queued message was lost. \\
 MSK Event Log & Not measured & D3 replication and acknowledgment settings were not exercised in this test. \\
 ElastiCache (fraud features) & Not measured & Cache loss tolerance was not tested; it is not the financial system of record in D3. \\
 \bottomrule
@@ -124,8 +123,12 @@ of those budgets, respectively. This is hypothetical only: the experiment ran on
 probe failures cannot establish AWS availability.
 
 D3's N$-$1 sizing budgets 150\,\% of peak compute across three AZs, leaving two AZs sized for the
-full peak (Section~3.2). Multi-AZ Aurora, RDS Proxy, and N$-$1 are part of the D3 design baseline;
-their individual prices cannot be isolated from the aggregate estimate. ARC, AWS Fault Injection
-Service game days, and Provisioned Concurrency are additional options whose incremental costs are
-not quantified because no itemized D3 calculator export or scenario-specific price calculation is
-present in the repository.
+full peak (Section~3.2). Section~\ref{sec:08-cost-breakdown} prices each measure from the D3
+resource quantities and the AWS price list: Multi-AZ Aurora USD~176{,}250/month, RDS Proxy
+USD~22{,}075, N$-$1 headroom USD~1{,}629, ARC zonal shift no charge and monthly FIS game days
+USD~18. Multi-AZ Aurora is what keeps an AZ loss at a sub-30\,s writer failover instead of an
+instance rebuild of up to 10 minutes (600\,s, more than twice the 99.99\,\% budget), so it is
+required under either target. ARC and game days cost almost nothing and shorten the window in
+which the impaired AZ still receives traffic. Even so, one AZ failure exceeds the 99.999\,\%
+monthly budget; only an active-active second region would change that, which D3 excludes for
+cost.

@@ -1,9 +1,8 @@
-% OWNER: P4 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Prototype Evidence}
 \label{sec:03-prototype-evidence}
 
 \subsection{Contract-Level Client Tests}
-The P4 unit suite runs against an ephemeral local mock, not Floci or AWS. It verifies
+The client unit suite runs against an ephemeral local mock, not Floci or AWS. It verifies
 payment creation and GET/404 behavior, same-key replay and changed-body conflict, the
 internal-call token outcomes, all eight client scenarios, bounded load generation, and
 reuse of the same idempotency key after HTTP 503. The verified command is:
@@ -86,9 +85,22 @@ responses (HTTP~201), zero errors, and nearest-rank p50/p95/p99 latencies of
 
 After explicit concurrency-matched warm-up, the step-up runs completed 20/20, 50/50,
 and 100/100 HTTP~201 responses at configured rates of 2, 5, and 10 requests/s, with
-zero errors. Their nearest-rank p50/p95/p99 latencies were respectively
-193.696/403.860/487.621\,ms, 188.757/317.570/367.927\,ms, and
-179.968/217.574/231.004\,ms. The CSVs are
+zero errors. Their nearest-rank p50/p95/p99 latencies are listed below.
+
+\begin{center}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+Rate (req/s) & Requests & p50 (ms) & p95 (ms) & p99 (ms) \\
+\midrule
+2 & 20/20 & 193.7 & 403.9 & 487.6 \\
+5 & 50/50 & 188.8 & 317.6 & 367.9 \\
+10 & 100/100 & 180.0 & 217.6 & 231.0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The CSVs are
 \texttt{loadtest-20261202-175926.csv},
 \texttt{loadtest-20261202-180029.csv}, and
 \texttt{loadtest-20261202-180230.csv}; corresponding summaries and warm-up outputs are
@@ -135,11 +147,10 @@ the warmed p95 is reported separately above.
 
 \begin{figure}[ht]
 \centering
-\IfFileExists{../evidence/screenshots/floci-console.png}
-  {\includegraphics[width=0.9\linewidth]{../evidence/screenshots/floci-console.png}}
-  {\fbox{\parbox{0.85\linewidth}{\centering Floci console screenshot not supplied. Add it as\\
-  \path{delivery_4/evidence/screenshots/floci-console.png}.}}}
-\caption{Floci console evidence (optional screenshot supplied by the team).}
+\includegraphics[width=0.9\linewidth]{../evidence/screenshots/floci-console.png}
+\caption{Floci console of the deployed prototype (2026-12-02): the emulated AWS runtime is
+reachable and lists the six Lambda functions (Serverless) and the two DynamoDB tables created by
+Terraform.}
 \label{fig:floci-console}
 \end{figure}
 

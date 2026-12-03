@@ -1,4 +1,3 @@
-% OWNER: P2 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Resilience Analysis: Scenario A --- Application Instance Failure}
 \label{sec:04a-scenario-a}
 
@@ -74,7 +73,7 @@ fails if it finds duplicate keys or a stuck processing payment.
 \subsection{User Impact}
 Requests not in flight on the terminated environment continue normally. A retry arriving before
 lease expiry receives HTTP 409 and a \texttt{Retry-After} value; after expiry it receives the
-reconciled result. In this run, one request took three attempts and 20.666\,s to return HTTP 201
+reconciled result. In Run~2, one request took three attempts and 20.666\,s to return HTTP 201
 with status \texttt{pending}. All 16 requests eventually returned HTTP 201; none ended in a final
 error. The post-termination p95 was 3,185\,ms, with one 20.666\,s recovery outlier. No duplicate
 key or stuck processing payment was found. The CSV, event log, and summary are retained with the
@@ -88,13 +87,16 @@ run evidence.
         invocation errors, throttles, duration, and stale idempotency leases.
   \item Propagate the \texttt{trace\_id} through API responses, logs, and payment events.
   \item For a latency-sensitive production service, evaluate Lambda Provisioned Concurrency against
-        the Fargate design in Delivery~3. Its incremental price is not quantified in the available
-        D3 cost summary.
+        the Fargate design in Delivery~3. The production design keeps Fargate, so Provisioned
+        Concurrency is not part of the final cost.
 \end{enumerate}
 
 \subsection{Cost-Effectiveness vs. the Availability Target}
 The report uses 99.999\,\% as its primary target (25.92\,s per 30-day month) and 99.99\,\% as
 the sensitivity case (259.2\,s; Delivery~1, WL-05 p.~25 and NFR-06 p.~24). Neither run had a
-failed final response, but these local results cannot quantify AWS error-budget consumption.
-Provisioned Concurrency is an additional design option; its price is not included in the D3
-aggregate estimate and is therefore not quantified here.
+failed final response: an instance failure affects only the requests in flight on that task, and
+the client retry with the same key turns them into a delay instead of an error, so Scenario~A
+consumes almost none of either budget. The measures that make this true are cheap: N$-$1
+compute headroom costs USD~1{,}629/month (0.4\,\% of the D3 total) and the client retry policy
+and idempotency lease are code changes with no infrastructure cost
+(Section~\ref{sec:08-cost-breakdown}). They are cost-effective under both targets.

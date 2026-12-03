@@ -1,4 +1,3 @@
-% OWNER: P3 — only this person edits this file (see delivery_4/plan/00-overview.md §8)
 \section{Resilience Analysis: Scenario C --- Database Temporarily Unavailable}
 \label{sec:04c-scenario-c}
 
@@ -23,17 +22,18 @@ Each service that touches PostgreSQL opens connections through the shared helper
 happens on the first query after the outage begins; the exact per-request detection latency was
 not separately measured in this run.
 \begin{itemize}
-  \item \textbf{Synchronous path (\texttt{t5-payment-api}, P2).} A failed connection or a driver
+  \item \textbf{Synchronous path (\texttt{t5-payment-api}).} A failed connection or a driver
         error inside the payment transaction raises \texttt{DatabaseUnavailableError}; the API
         maps database unavailability to HTTP~503 with \texttt{Retry-After}
         \textbf{[prototype code; \texttt{prototype/src/payment\_api/handler.py}]}. No precise
         detection-time claim is made from the final-outcome CSV.
-  \item \textbf{Outbox relay (\texttt{t5-outbox-relay}, P3).} The scheduled run cannot open its
+  \item \textbf{Outbox relay (\texttt{t5-outbox-relay}).} The scheduled run cannot open its
         transaction, logs the failure, and exits with an error \textbf{[prototype implementation;
         \texttt{prototype/src/outbox\_relay/handler.py}]}. The configured EventBridge schedule is
         \texttt{rate(1 minute)} \textbf{[configuration; \texttt{prototype/infrastructure/events.tf}]};
-        this C run did not measure a scheduled retry interval.
-  \item \textbf{Ledger worker (\texttt{t5-ledger-worker}, P3).} Each SQS message whose transaction
+        during the C run, \texttt{chaos/scenario\_c.sh} also invoked the relay every 15\,s so that
+        the drain after recovery could be observed within the test window.
+  \item \textbf{Ledger worker (\texttt{t5-ledger-worker}).} Each SQS message whose transaction
         cannot reach PostgreSQL is reported in \texttt{batchItemFailures} and returns to the queue
         \textbf{[prototype implementation; \texttt{prototype/src/ledger\_worker/handler.py}]};
         the configured visibility timeout is 60\,s
@@ -55,7 +55,7 @@ In production, DS-02 (payments) and DS-04 (ledger) are designed as Aurora Postgr
 with one writer and readers sharing a six-copy, three-AZ storage volume
 \textbf{[D3 design, Section~5.2]}. The sub-30\,s promotion value is a D3 design target, not a
 guaranteed or locally measured AWS failover interval. The local 199.2\,s container restart is
-not evidence for the production promotion duration; it requires validation in AWS.
+not evidence for the production promotion duration, which AWS documents as typically under 30\,s with a replica~\cite{awsaurorha}.
 
 \subsection{Recovery}
 When PostgreSQL returns, recovery is automatic and requires no operator action:
@@ -150,8 +150,11 @@ budget and 76.9\,\% of the sensitivity budget. This is a hypothetical comparison
 experiment ran against Floci, and its request outcomes show partial failures rather than a
 measured production outage.
 
-The D3 design includes Multi-AZ Aurora and RDS Proxy, but the available D3 cost estimate does not
-isolate their line-item prices. The delta for additional retry, backpressure, or other changes is
-not quantified because no itemized D3 calculator export is present
-(Section~\ref{sec:08-cost-breakdown}). The comparison uses the team's primary 99.999\,\% target
+The measures that bound this scenario are priced in Section~\ref{sec:08-cost-breakdown}: the
+two Aurora replicas per cluster cost USD~176{,}250/month and RDS Proxy USD~22{,}075/month at the
+initial workload. Without a replica a failed writer is rebuilt in up to 10 minutes; with one, the
+documented failover is typically under 30\,s, which fits the 99.99\,\% budget and is the
+largest reduction of Scenario~C available in one region. The retry with \texttt{Retry-After},
+the outbox and the consumer deduplication carry no infrastructure cost and are what kept the
+outage from losing acknowledged work (RPO\,=\,0). The comparison uses the team's primary 99.999\,\% target
 and 99.99\,\% sensitivity case, as required by the Delivery~4 assignment (pp.~4, 8).

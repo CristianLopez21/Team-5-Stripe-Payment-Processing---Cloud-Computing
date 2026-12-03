@@ -1,4 +1,3 @@
-% OWNER: P4 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Prototype Description}
 \label{sec:02-prototype-description}
 
@@ -44,7 +43,7 @@ The prototype implements UC-01, Make a Payment, with the following local flow:
 \draw[flow] (webhook) -- (seller);
 \end{tikzpicture}%
 }
-\caption{Local vertical slice corresponding to the payment path in 00-overview.md, Section~3.}
+\caption{Local vertical slice of UC-01 Make a Payment as deployed on Floci.}
 \label{fig:prototype-vertical-slice}
 \end{figure}
 
@@ -88,7 +87,7 @@ retries old unsent rows. Consumers are at-least-once and deduplicate by event ID
 ledger stores balanced double-entry journals; the webhook worker signs deliveries and
 records attempts in DynamoDB.
 
-\subsection{P4 Client and Measurement Approach}
+\subsection{Test Client and Measurement Approach}
 The demo and scenario client use the Python standard library. A standard-library mock
 exercises the HTTP contract without infrastructure; the asynchronous load generator uses
 \texttt{httpx}. Load-test output records per-request status, attempts, latency, and payment
