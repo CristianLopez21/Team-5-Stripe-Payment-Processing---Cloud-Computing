@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>T5 Payments · Dashboard del prototipo UC-01</title>
+  <title>T5 Payments · UC-01 prototype dashboard</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,127 +11,127 @@
   <div class="brand">
     <span class="logo" aria-hidden="true">T5</span>
     <div>
-      <strong>Pagos tipo Stripe · UC-01</strong>
-      <small>Prototipo sobre el emulador Floci · Equipo 5</small>
+      <strong>Stripe-like payments · UC-01</strong>
+      <small>Prototype on the Floci emulator · Team 5</small>
     </div>
   </div>
   <div class="health" id="health" aria-live="polite"></div>
-  <button class="ghost" id="theme" title="Cambiar tema claro/oscuro">◐ Tema</button>
+  <button class="ghost" id="theme" title="Toggle light/dark theme">◐ Theme</button>
 </header>
 
 <nav class="tabs" id="tabs" role="tablist">
-  <button data-tab="overview" class="active">Resumen</button>
-  <button data-tab="create">Crear pago</button>
-  <button data-tab="cases">Casos</button>
-  <button data-tab="payments">Pagos y trazas</button>
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="create">Create payment</button>
+  <button data-tab="cases">Cases</button>
+  <button data-tab="payments">Payments & traces</button>
   <button data-tab="ledger">Ledger</button>
-  <button data-tab="queues">Colas y webhooks</button>
-  <button data-tab="run">Ejecutar</button>
-  <button data-tab="evidence">Evidencia</button>
+  <button data-tab="queues">Queues & webhooks</button>
+  <button data-tab="run">Run</button>
+  <button data-tab="evidence">Evidence</button>
   <button data-tab="logs">Logs</button>
 </nav>
 
 <main>
-  <!-- ======================= Resumen ======================= -->
+  <!-- ======================= Overview ======================= -->
   <section id="tab-overview" class="tab active">
     <div class="kpis" id="kpis"></div>
     <div class="grid2">
       <div class="card wide">
         <div class="card-head">
-          <h2>Arquitectura en vivo</h2>
-          <span class="muted">Los contadores se actualizan cada 3 s. Haz clic en un componente para ir a su pestaña.</span>
+          <h2>Live architecture</h2>
+          <span class="muted">Counters refresh every 3 s. Click a component to open its tab.</span>
         </div>
         <div id="arch" class="arch"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Pagos por estado</h2></div>
+        <div class="card-head"><h2>Payments by status</h2></div>
         <div id="by-status"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Invariantes</h2><span class="muted">Lo que los escenarios de falla deben conservar</span></div>
+        <div class="card-head"><h2>Invariants</h2><span class="muted">What the failure scenarios must preserve</span></div>
         <ul class="checks" id="invariants"></ul>
       </div>
     </div>
     <div class="errors" id="overview-errors"></div>
   </section>
 
-  <!-- ======================= Crear pago ======================= -->
+  <!-- ======================= Create payment ======================= -->
   <section id="tab-create" class="tab">
     <div class="grid2">
       <form class="card" id="pay-form">
-        <div class="card-head"><h2>Nuevo pago</h2><span class="muted">POST /v1/payments a través de API Gateway</span></div>
-        <label>Caso predefinido
+        <div class="card-head"><h2>New payment</h2><span class="muted">POST /v1/payments through API Gateway</span></div>
+        <label>Preset case
           <select id="preset"></select>
         </label>
         <p class="hint" id="preset-hint"></p>
         <div class="row">
-          <label>Vendedor (seller_id)<input id="f-seller" value="sel_123" required></label>
-          <label>Moneda<input id="f-currency" value="USD" maxlength="3" required></label>
+          <label>Seller (seller_id)<input id="f-seller" value="sel_123" required></label>
+          <label>Currency<input id="f-currency" value="USD" maxlength="3" required></label>
         </div>
         <div class="row">
-          <label>Monto (centavos)<input id="f-amount" type="number" min="1" value="2500" required></label>
-          <label>Token de tarjeta
+          <label>Amount (minor units)<input id="f-amount" type="number" min="1" value="2500" required></label>
+          <label>Card token
             <select id="f-token">
               <option>tok_visa_approved</option><option>tok_card_declined</option><option>tok_bank_error</option>
-              <option>tok_bank_timeout</option><option>tok_review</option><option value="">(sin token: inválido)</option>
+              <option>tok_bank_timeout</option><option>tok_review</option><option value="">(no token: invalid)</option>
             </select>
           </label>
         </div>
         <label>Idempotency-Key
-          <div class="inline"><input id="f-key" class="mono"><button type="button" class="ghost" id="new-key">Nueva</button></div>
+          <div class="inline"><input id="f-key" class="mono"><button type="button" class="ghost" id="new-key">New</button></div>
         </label>
-        <label class="check"><input type="checkbox" id="f-omit"> Enviar sin Idempotency-Key (debe responder 400)</label>
+        <label class="check"><input type="checkbox" id="f-omit"> Send without Idempotency-Key (must return 400)</label>
         <div class="actions">
-          <button type="submit" class="primary">Enviar pago</button>
-          <button type="button" class="ghost" id="resend">Reenviar igual (replay)</button>
+          <button type="submit" class="primary">Send payment</button>
+          <button type="button" class="ghost" id="resend">Resend same (replay)</button>
         </div>
-        <details><summary>Equivalente con curl</summary><pre id="curl" class="mono"></pre></details>
+        <details><summary>curl equivalent</summary><pre id="curl" class="mono"></pre></details>
       </form>
       <div class="card">
-        <div class="card-head"><h2>Respuesta</h2></div>
-        <div id="pay-result" class="empty">Envía un pago para ver la respuesta.</div>
+        <div class="card-head"><h2>Response</h2></div>
+        <div id="pay-result" class="empty">Send a payment to see the response.</div>
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Historial de esta sesión</h2></div>
-      <div id="pay-history" class="empty">Sin peticiones todavía.</div>
+      <div class="card-head"><h2>Session history</h2></div>
+      <div id="pay-history" class="empty">No requests yet.</div>
     </div>
   </section>
 
-  <!-- ======================= Casos ======================= -->
+  <!-- ======================= Cases ======================= -->
   <section id="tab-cases" class="tab">
     <div class="card">
       <div class="card-head">
-        <h2>Casos funcionales del contrato</h2>
-        <div class="actions"><button class="primary" id="run-cases">Ejecutar todos</button></div>
+        <h2>Contract functional cases</h2>
+        <div class="actions"><button class="primary" id="run-cases">Run all</button></div>
       </div>
-      <p class="muted">Cada caso envía una petición real a la API y compara la respuesta con el contrato
-        (<code>contracts/openapi.yaml</code> y <code>contracts/internal-calls.md</code>). Haz clic en un pago para ver su traza.</p>
+      <p class="muted">Each case sends a real request to the API and compares the response with the contract
+        (<code>contracts/openapi.yaml</code> and <code>contracts/internal-calls.md</code>). Click a payment to see its trace.</p>
       <table class="table" id="cases-table"></table>
       <p id="cases-summary" class="summary"></p>
     </div>
   </section>
 
-  <!-- ======================= Pagos y trazas ======================= -->
+  <!-- ======================= Payments & traces ======================= -->
   <section id="tab-payments" class="tab">
     <div class="grid-list">
       <div class="card">
         <div class="card-head">
-          <h2>Pagos recientes</h2>
+          <h2>Recent payments</h2>
           <div class="actions">
-            <select id="pay-filter"><option value="">Todos los estados</option>
+            <select id="pay-filter"><option value="">All statuses</option>
               <option>authorized</option><option>pending</option><option>requires_review</option>
               <option>failed</option><option>processing</option><option>created</option></select>
-            <button class="ghost" id="pay-refresh">Actualizar</button>
+            <button class="ghost" id="pay-refresh">Refresh</button>
           </div>
         </div>
         <div class="scroll"><table class="table clickable" id="pay-table"></table></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Traza del pago</h2>
-          <div class="actions"><input id="trace-id" class="mono" placeholder="pay_…"><button class="ghost" id="trace-go">Buscar</button></div>
+        <div class="card-head"><h2>Payment trace</h2>
+          <div class="actions"><input id="trace-id" class="mono" placeholder="pay_…"><button class="ghost" id="trace-go">Search</button></div>
         </div>
-        <div id="trace" class="empty">Selecciona un pago de la lista.</div>
+        <div id="trace" class="empty">Select a payment from the list.</div>
       </div>
     </div>
   </section>
@@ -140,39 +140,39 @@
   <section id="tab-ledger" class="tab">
     <div class="kpis" id="ledger-kpis"></div>
     <div class="grid2">
-      <div class="card"><div class="card-head"><h2>Saldos por cuenta</h2><span class="muted">Partida doble: Σ débitos = Σ créditos</span></div>
+      <div class="card"><div class="card-head"><h2>Balances by account</h2><span class="muted">Double entry: Σ debits = Σ credits</span></div>
         <div class="scroll"><table class="table" id="balances"></table></div></div>
-      <div class="card"><div class="card-head"><h2>Últimos asientos</h2></div>
+      <div class="card"><div class="card-head"><h2>Latest journals</h2></div>
         <div class="scroll" id="journals"></div></div>
     </div>
   </section>
 
-  <!-- ======================= Colas ======================= -->
+  <!-- ======================= Queues ======================= -->
   <section id="tab-queues" class="tab">
     <div class="queues" id="queue-cards"></div>
     <div class="card">
-      <div class="card-head"><h2>Acciones</h2></div>
+      <div class="card-head"><h2>Actions</h2></div>
       <div class="actions">
-        <button class="ghost" data-job="relay">Invocar outbox relay</button>
+        <button class="ghost" data-job="relay">Invoke outbox relay</button>
         <button class="ghost" data-job="redrive-events">Redrive DLQ payment-events</button>
         <button class="ghost" data-job="redrive-notifications">Redrive DLQ notifications</button>
-        <button class="ghost" data-job="status">Estado (floci.py status)</button>
+        <button class="ghost" data-job="status">Status (floci.py status)</button>
       </div>
-      <p class="muted">La salida aparece en la pestaña <a href="#run" data-goto="run">Ejecutar</a>.</p>
+      <p class="muted">The output appears in the <a href="#run" data-goto="run">Run</a> tab.</p>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Entregas de webhooks</h2><span class="muted">Tabla DynamoDB t5-webhook-deliveries (DS-09)</span></div>
+      <div class="card-head"><h2>Webhook deliveries</h2><span class="muted">DynamoDB table t5-webhook-deliveries (DS-09)</span></div>
       <div class="scroll"><table class="table" id="webhooks"></table></div>
     </div>
   </section>
 
-  <!-- ======================= Ejecutar ======================= -->
+  <!-- ======================= Run ======================= -->
   <section id="tab-run" class="tab">
     <div class="runners" id="runners"></div>
     <div class="card console-card">
       <div class="card-head">
-        <h2>Consola</h2>
-        <div class="actions"><span id="job-state" class="badge">sin trabajos</span><button class="ghost" id="job-stop">Detener</button></div>
+        <h2>Console</h2>
+        <div class="actions"><span id="job-state" class="badge">no jobs</span><button class="ghost" id="job-stop">Stop</button></div>
       </div>
       <code id="job-cmd" class="mono muted"></code>
       <pre id="console" class="console mono"></pre>
@@ -180,28 +180,28 @@
     </div>
   </section>
 
-  <!-- ======================= Evidencia ======================= -->
+  <!-- ======================= Evidence ======================= -->
   <section id="tab-evidence" class="tab">
     <div class="grid-list">
-      <div class="card"><div class="card-head"><h2>Archivos</h2><button class="ghost" id="ev-refresh">Actualizar</button></div>
-        <input id="ev-filter" placeholder="Filtrar (p. ej. chaos-c, loadtest, summary)">
+      <div class="card"><div class="card-head"><h2>Files</h2><button class="ghost" id="ev-refresh">Refresh</button></div>
+        <input id="ev-filter" placeholder="Filter (e.g. chaos-c, loadtest, summary)">
         <div id="ev-tree" class="tree scroll"></div></div>
-      <div class="card"><div class="card-head"><h2 id="ev-title">Visor</h2></div>
-        <div id="ev-view" class="empty">Elige un archivo. Los CSV de latencia y de colas se grafican solos.</div></div>
+      <div class="card"><div class="card-head"><h2 id="ev-title">Viewer</h2></div>
+        <div id="ev-view" class="empty">Pick a file. Latency and queue CSVs are charted automatically.</div></div>
     </div>
   </section>
 
   <!-- ======================= Logs ======================= -->
   <section id="tab-logs" class="tab">
     <div class="card">
-      <div class="card-head"><h2>CloudWatch Logs de las Lambdas</h2>
+      <div class="card-head"><h2>Lambda CloudWatch Logs</h2>
         <div class="actions">
           <select id="log-fn"></select>
-          <input id="log-filter" placeholder="Texto a buscar (trace_id, payment_id…)">
+          <input id="log-filter" placeholder="Text to search (trace_id, payment_id…)">
           <select id="log-min"><option value="10">10 min</option><option value="30" selected>30 min</option>
             <option value="120">2 h</option><option value="1440">24 h</option></select>
-          <label class="check"><input type="checkbox" id="log-follow"> Seguir</label>
-          <button class="ghost" id="log-go">Cargar</button>
+          <label class="check"><input type="checkbox" id="log-follow"> Follow</label>
+          <button class="ghost" id="log-go">Load</button>
         </div>
       </div>
       <pre id="log-out" class="console mono"></pre>

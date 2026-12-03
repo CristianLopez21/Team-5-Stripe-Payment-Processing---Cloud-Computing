@@ -225,36 +225,36 @@ def build_job(name, params):
     """Returns (argv, extra_env, description). Raises KeyError for anything not whitelisted."""
     py = sys.executable
     if name == "demo":
-        return [py, "client/demo.py"], {}, "Flujo de extremo a extremo (client/demo.py)"
+        return [py, "client/demo.py"], {}, "End-to-end flow (client/demo.py)"
     if name == "scenarios":
-        return [py, "client/scenarios.py"], {}, "Casos funcionales (client/scenarios.py)"
+        return [py, "client/scenarios.py"], {}, "Functional scenarios (client/scenarios.py)"
     if name == "test-infra":
-        return [py, "tests/p1_infra/check_resources.py"], {}, "Verifica los 42 recursos del contrato"
+        return [py, "tests/p1_infra/check_resources.py"], {}, "Checks the 42 contract resources"
     if name in ("tests-p2", "tests-p3"):
         folder = "p2_sync" if name == "tests-p2" else "p3_async"
-        return [py, "-m", "unittest", "discover", "-s", f"tests/{folder}", "-v"], {}, f"Pruebas unitarias {folder}"
+        return [py, "-m", "unittest", "discover", "-s", f"tests/{folder}", "-v"], {}, f"Unit tests {folder}"
     if name == "tests-p4":
         return [_venv_python(), "-m", "unittest", "discover", "-s", "tests/p4_client", "-t", ".", "-v"], {}, \
-            "Pruebas del cliente (P4)"
+            "Client tests (P4)"
     if name == "status":
-        return [py, "scripts/floci.py", "status"], {}, "Estado de colas y funciones"
+        return [py, "scripts/floci.py", "status"], {}, "Queue and function status"
     if name == "relay":
-        return [py, "scripts/floci.py", "invoke", "outbox_relay", "{}"], {}, "Invoca el outbox relay una vez"
+        return [py, "scripts/floci.py", "invoke", "outbox_relay", "{}"], {}, "Invokes the outbox relay once"
     if name in ("redrive-events", "redrive-notifications"):
         src = "payment_events" if name == "redrive-events" else "notifications"
-        return [py, "chaos/redrive_dlq.py", src], {}, f"Redrive de la DLQ de {src}"
+        return [py, "chaos/redrive_dlq.py", src], {}, f"Redrive of the {src} DLQ"
     if name == "chaos-a":
         env = {"PRE_S": _num(params, "PRE_S", 10, 0, 120), "POST_S": _num(params, "POST_S", 30, 5, 300),
                "RATE": _num(params, "RATE", 4, 1, 20)}
-        return ["bash", "chaos/scenario_a.sh"], env, "Escenario A: falla una instancia"
+        return ["bash", "chaos/scenario_a.sh"], env, "Scenario A: instance failure"
     if name == "chaos-b":
         env = {"DOWN_S": _num(params, "DOWN_S", 30, 5, 300), "PRE_S": _num(params, "PRE_S", 10, 0, 120),
                "POST_S": _num(params, "POST_S", 20, 5, 300), "RATE": _num(params, "RATE", 2, 1, 20)}
-        return ["bash", "chaos/scenario_b.sh"], env, "Escenario B: cae una zona de disponibilidad"
+        return ["bash", "chaos/scenario_b.sh"], env, "Scenario B: Availability Zone failure"
     if name == "chaos-c":
         env = {"DOWN_S": _num(params, "DOWN_S", 180, 30, 300), "PRE_S": _num(params, "PRE_S", 15, 0, 120),
                "POST_S": _num(params, "POST_S", 90, 10, 300), "RATE": _num(params, "RATE", 3, 1, 20)}
-        return ["bash", "chaos/scenario_c.sh"], env, "Escenario C: base de datos caída"
+        return ["bash", "chaos/scenario_c.sh"], env, "Scenario C: database outage"
     if name == "loadtest":
         RUNS.mkdir(parents=True, exist_ok=True)
         rps, dur = _num(params, "rps", 5, 1, 100), _num(params, "duration", 30, 5, 600)
@@ -263,7 +263,7 @@ def build_job(name, params):
                 "--concurrency", _num(params, "concurrency", 16, 1, 128), "--output", str(out)]
         if params.get("retry", True):
             argv.append("--retry")
-        return argv, {}, f"Prueba de carga {rps} req/s × {dur} s → {out.relative_to(REPO)}"
+        return argv, {}, f"Load test {rps} req/s × {dur} s → {out.relative_to(REPO)}"
     raise KeyError(name)
 
 
