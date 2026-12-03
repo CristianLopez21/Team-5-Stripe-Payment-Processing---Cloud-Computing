@@ -29,7 +29,7 @@ latency. The capacity, availability and cost claims at normal load, peak and 20$
 rest on the Delivery~3 design (three Availability Zones, N$-$1 headroom, Aurora Multi-AZ
 behind RDS Proxy), revised here with zonal shift, client retries with backoff and the corrected
 webhook retry window. Against the 99.999\,\% target (25.9\,s per month), a single AZ or
-database failover consumes most of the monthly budget, so the design meets that target only
+database failover exceeds the monthly budget on its own, so the design meets that target only
 if such events are rare; against the 99.99\,\% target (259\,s per month) the same events fit
 with margin (Section~\ref{sec:07-quantitative-analysis}). The Terraform keeps an AWS mode
 (\texttt{use\_emulator=false}), so the same slice can be deployed and measured on AWS when an
