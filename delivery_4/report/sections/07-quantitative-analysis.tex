@@ -1,80 +1,98 @@
-% OWNER: P4 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Final Quantitative Analysis}
 \label{sec:07-quantitative-analysis}
 
-\small
+Table~\ref{tab:quant} consolidates the six operational scenarios for the us-east-1 cell (60\,\%
+of global traffic, D3 Section~4). The workload and instance counts come from the Delivery~3
+capacity model; the failure rows assume the failure happens at the regional peak, which is the
+worst case the N$-$1 rule was sized for. \emph{Instance count} is given for the Payment
+Orchestrator, the service on the critical path of UC-01, and for the whole cell. Values marked
+[M] were measured on the local prototype; they describe behavior, not AWS capacity.
+
+{\small
 \setlength{\tabcolsep}{3pt}
-\begin{longtable}{p{1.7cm}p{2.25cm}p{2.35cm}p{2.7cm}p{3.4cm}p{2.0cm}}
+\begin{longtable}{p{1.75cm}p{2.25cm}p{2.85cm}p{2.25cm}p{5.2cm}}
+\caption{Consolidated scenario analysis (us-east-1 cell).}\label{tab:quant}\\
 \toprule
-Scenario & Req/hour & Instance count & Est. p95 latency & Degraded capacity / user impact & Source \\
+Scenario & Req/hour & Instance count & Est. p95 & Degraded capacity and user impact \\
 \midrule
 \endfirsthead
 \toprule
-Scenario & Req/hour & Instance count & Est. p95 latency & Degraded capacity / user impact & Source \\
+Scenario & Req/hour & Instance count & Est. p95 & Degraded capacity and user impact \\
 \midrule
 \endhead
-Normal, US-East &
-12,499,200 avg. (D3 cell); D1 global average 20.83 million &
-87 Fargate tasks &
-230--290\,ms design estimate for North America; requirement <500\,ms &
-No designed capacity loss; three-AZ baseline. &
-D1 WL-01, NFR-05; D3 Tables~11, 16 \\
+Normal load &
+12.50\,M (3,472 req/s) &
+Orchestrator: 6 (minimum; 3 needed). Cell: 87 tasks (minimum) &
+230--290\,ms (D3 design, North America) &
+None. The minimum of 6 orchestrator tasks serves 1,800 req/s, 2.3$\times$ the average of
+799 req/s. \\
 \midrule
-Regional peak &
-59,173,200/h equivalent (16,437 req/s); D1 global peak 98,622,000/h equivalent &
-87 Fargate tasks, N$-$1 &
-Production p95 not measured at peak; NFR-05 limit <500\,ms &
-Each AZ budgets half of peak; two surviving AZs are designed to handle full peak. &
-D1 WL-02; D3 Sections~3.2, 9.1 \\
+Peak load (BFCM) &
+59.17\,M (16,437 req/s) &
+Orchestrator: 21 (13 needed + N$-$1). Cell: up to 834 &
+$<$500\,ms (NFR-05); 230--290\,ms design &
+None. Capacity is 150\,\% of peak, so the region still carries 100\,\% of peak with one AZ
+lost. Scheduled scaling pre-warms to 0.7$\times$Max 24\,h before Black Friday. \\
 \midrule
-20$\times$ average / peak &
-249,984,000 avg.; 1,183,464,000/h peak equivalent (D3 cell) &
-1,740 Fargate tasks &
-Not estimated in D3; must meet NFR-05 if adopted &
-20$\times$ D3 design workload; database sharding and other bottlenecks require validation. &
-D3 Section~9.1, Table~46 \\
+20$\times$ growth &
+250.0\,M avg; 1,183.5\,M peak (328,740 req/s) &
+Orchestrator: 381. Cell: $\approx$16,000 tasks &
+$<$500\,ms required; not estimated &
+Compute scales linearly. The limits move to Aurora write capacity (sharding to about
+50 DS-02 clusters), Fargate vCPU quotas and scale-out reaction time (D3 Section~9.2). \\
 \midrule
-Scenario A, Run 1 &
-14,400/h equivalent (4 req/s configured) &
-N$-$1: one local Lambda container terminated &
-AWS p95 not estimated; local baseline/post-fault 180/181\,ms &
-162 local requests; all final responses HTTP~201; no duplicate keys. &
-Local Sec.~\ref{sec:04a-scenario-a} \\
+A: one instance fails &
+59.17\,M (at peak) &
+Orchestrator: 20 of 21 (95\,\%). Cell: N$-$1 tasks &
+Unchanged after failover; affected requests +1 retry &
+95\,\% of capacity remains, still 1.6$\times$ the 13 tasks peak needs. In-flight requests on the
+failed task (about 180 req/s per task at peak) fail. The ALB stops routing to it after 2 failed
+checks at 10\,s (about 20\,s), and ECS replaces it in about 1\,min. Clients retry with the same
+idempotency key. [M] 16 requests, 0 final failures, 0 duplicates, 0 stuck in
+\texttt{processing}; the worst request needed 3 attempts (20.7\,s); post-fault p95 3,185\,ms
+including a cold start. \\
 \midrule
-Scenario A, Run 2 &
-1,800/h equivalent (0.5 req/s configured) &
-N$-$1: one local Lambda container terminated &
-AWS p95 not estimated; local post-fault p95 3,185\,ms &
-16 local requests; one needed three attempts and 20.666\,s; no final failures. &
-Local Sec.~\ref{sec:04a-scenario-a} \\
+B: one AZ fails &
+59.17\,M (at peak) &
+Orchestrator: 14 of 21 (2/3). Cell: 2/3 of tasks &
+$<$500\,ms after failover; errors during failover &
+2/3 of capacity = 100\,\% of peak (N$-$1), so no sustained overload. Writes fail during the
+Aurora writer promotion ($<$30\,s target, D3) and while ARC zonal shift drains the zone.
+[M] DB-down window 34.8\,s; 65 of 65 fault-phase probes failed; first valid response after
+36.0\,s; recovery p95 56\,ms. One event uses 134\,\% of the 99.999\,\% monthly budget and
+13\,\% of the 99.99\,\% budget. \\
 \midrule
-Scenario B &
-7,200/h equivalent (2 probes/s configured) &
-2/3 of three-AZ capacity remains by design &
-AWS p95 not measured; local fault/recovery p95 10,011/56\,ms; 9,495\,ms baseline is contaminated &
-Floci killed six Lambda containers and stopped PostgreSQL; 65/65 fault-phase probes failed. Not an AWS AZ failure. &
-D3 Sections~3.2, 9.1; local Sec.~\ref{sec:04b-scenario-b} \\
-\midrule
-Scenario C &
-3 req/s configured (10,800/h equivalent) &
-No compute-instance change &
-AWS p95 not estimated; local outage p95 is not a production estimate &
-Local DB outage produced HTTP~503 writes; committed work drained after recovery with 825 journals and no duplicates. &
-Local Sec.~\ref{sec:04c-scenario-c} \\
+C: DB unavailable 2--5 min &
+59.17\,M (at peak) &
+Compute unchanged (21 / 834); 0\,\% write capacity on the payment store &
+Not applicable: writes fail fast in $\leq$2\,s &
+Payment creation and reads of DS-02 are rejected with HTTP~503 and \texttt{Retry-After}; nothing
+acknowledged is lost (RPO\,=\,0). Committed events wait in SQS and drain on recovery. [M] DB
+down 199.2\,s; 885 requests, 47 ended in 503, 61 retried successfully; 825 authorized payments
+produced 825 journals, 0 duplicates, 0 unsent outbox rows, empty DLQs. One 199\,s event uses
+769\,\% of the 99.999\,\% budget and 77\,\% of the 99.99\,\% budget. \\
 \bottomrule
 \end{longtable}
-\setlength{\tabcolsep}{6pt}
+}
 
-\paragraph{Method and interpretation.}
-The p95 values for production are design estimates or requirements, never extrapolations from
-Floci. D3 Table~16 estimates 230--290\,ms for North America on its planned payment path; D1
-NFR-05 sets a binding limit below 500\,ms. D3 does not provide a measured 20$\times$ p95. Local
-percentiles vary with emulator startup, container scheduling, and host capacity and therefore
-describe only the relative behavior of this prototype. Req/hour figures for a configured rate
-are hourly equivalents, not sustained observations; the 16,437 req/s D3 peak converts to
-59,173,200 req/h and is not asserted to persist for an hour.
+\paragraph{Sources.}
+Workload: D1 WL-01, WL-02 and WL-04 with the 60\,\% cell share (D3 Table~3, Table~46). Task
+counts: D3 Table~4 (Payment Orchestrator, $\mu$\,=\,300 req/s per task), Table~8 (cell totals
+87/834) and Table~47 (20$\times$). Latency: D3 Table~16 and NFR-05. Health checks and task
+start time: D3 Sections~3 and~7.5. Measured values: Sections~\ref{sec:04a-scenario-a}
+(Run~2), \ref{sec:04b-scenario-b} and~\ref{sec:04c-scenario-c}.
 
-\paragraph{Cost and SLA context.}
-D3 reports USD~418{,}921.92/month initially and USD~6{,}595{,}033.10/month at 20$\times$
-(Section~8). This report uses 99.999\,\% as the primary SLA (25.92\,s monthly error budget) and
-99.99\,\% as the sensitivity case (259.2\,s); see Section~\ref{sec:08-cost-breakdown}.
+\paragraph{Interpretation.}
+The production p95 values are design estimates, never extrapolations from the emulator: a
+local Floci run shares one machine between every Lambda container and PostgreSQL, so its
+percentiles depend on the host. Local load tests confirm this. Latency stayed near 150--190\,ms
+at 2\,req/s and degraded at 20--40\,req/s as the host saturated. Requests per hour for the
+peak rows are hourly equivalents of the peak rate, not a sustained hour.
+
+\paragraph{Error budget.}
+The monthly error budget is 25.92\,s at the primary 99.999\,\% target (WL-05) and 259.2\,s at
+the 99.99\,\% sensitivity target (NFR-06). Instance failures (A) are absorbed without breaching
+either target because only in-flight requests are affected and they are retried. A single AZ
+failure (B) or database failover (C) exceeds the 99.999\,\% monthly budget on its own, but fits
+within the 99.99\,\% budget. This drives the cost-effectiveness discussion of
+Section~\ref{sec:08-cost-breakdown}.
