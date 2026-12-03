@@ -94,25 +94,26 @@ setInterval(refreshHealth, 15000);
 
 /* ===================================================================== overview */
 const ARCH = {
-  /* grid: columns x = 10 / 140 / 285 / 470 / 660 / 845 ; rows y = 40 / 180 / 320 / 420 */
+  /* Icons: official AWS Architecture Icons (static/icons/README.md).
+     grid: columns x = 10 / 135 / 285 / 470 / 660 / 845 ; rows y = 40 / 180 / 320 / 420 */
   nodes: [
-    { id: "client", x: 10, y: 180, w: 100, h: 56, label: "Client", sub: "curl / dashboard", tab: "create" },
-    { id: "apigw", x: 140, y: 180, w: 115, h: 56, label: "API Gateway", sub: "REST · dev", tab: "create" },
-    { id: "payment_api", x: 285, y: 180, w: 140, h: 56, label: "λ payment-api", sub: "orchestrator", kind: "fn", tab: "logs" },
-    { id: "idem", x: 140, y: 40, w: 115, h: 56, label: "DynamoDB", sub: "idempotency", kind: "data", tab: "payments" },
-    { id: "fraud", x: 285, y: 40, w: 140, h: 56, label: "λ fraud-scoring", sub: "allow/review/block", kind: "fn", tab: "logs" },
-    { id: "bank", x: 140, y: 320, w: 115, h: 56, label: "λ bank-sim", sub: "authorization", kind: "fn", tab: "logs" },
-    { id: "pg", x: 285, y: 320, w: 140, h: 64, label: "PostgreSQL", sub: "payments + outbox", kind: "data", tab: "payments", metric: "pg" },
-    { id: "relay", x: 470, y: 320, w: 150, h: 56, label: "λ outbox-relay", sub: "EventBridge 1 min", kind: "fn", tab: "queues" },
-    { id: "q_events", x: 470, y: 180, w: 150, h: 56, label: "SQS payment-events", kind: "queue", tab: "queues", metric: "t5-payment-events" },
-    { id: "dlq_events", x: 470, y: 40, w: 150, h: 56, label: "DLQ payment-events", kind: "queue", tab: "queues", metric: "t5-payment-events-dlq" },
-    { id: "ledger", x: 660, y: 180, w: 150, h: 56, label: "λ ledger-worker", sub: "double entry", kind: "fn", tab: "ledger" },
-    { id: "pg_ledger", x: 660, y: 40, w: 150, h: 56, label: "PostgreSQL ledger", kind: "data", tab: "ledger", metric: "ledger" },
-    { id: "q_notif", x: 660, y: 320, w: 150, h: 56, label: "SQS notifications", kind: "queue", tab: "queues", metric: "t5-notifications" },
-    { id: "dlq_notif", x: 660, y: 420, w: 150, h: 56, label: "DLQ notifications", kind: "queue", tab: "queues", metric: "t5-notifications-dlq" },
-    { id: "webhook", x: 845, y: 320, w: 150, h: 56, label: "λ webhook-worker", sub: "HMAC signature", kind: "fn", tab: "queues" },
-    { id: "receiver", x: 845, y: 180, w: 150, h: 56, label: "Seller webhook", sub: "receiver :8080", tab: "queues" },
-    { id: "deliveries", x: 845, y: 420, w: 150, h: 64, label: "DynamoDB", sub: "webhook-deliveries", kind: "data", tab: "queues", metric: "wh" },
+    { id: "client", x: 10, y: 180, w: 100, h: 56, icon: "client", label: "Client", sub: "curl, UI", tab: "create" },
+    { id: "apigw", x: 135, y: 180, w: 130, h: 56, icon: "api_gateway", label: "API GW", sub: "REST · dev", tab: "create" },
+    { id: "payment_api", x: 285, y: 180, w: 145, h: 56, icon: "lambda", label: "payment-api", sub: "orchestrator", kind: "fn", tab: "logs" },
+    { id: "idem", x: 135, y: 40, w: 130, h: 56, icon: "dynamodb", label: "idempotency", sub: "DynamoDB", kind: "data", tab: "payments" },
+    { id: "fraud", x: 285, y: 40, w: 145, h: 56, icon: "lambda", label: "fraud-scoring", sub: "risk decision", kind: "fn", tab: "logs" },
+    { id: "bank", x: 135, y: 320, w: 130, h: 56, icon: "lambda", label: "bank-sim", sub: "authorization", kind: "fn", tab: "logs" },
+    { id: "pg", x: 285, y: 320, w: 165, h: 64, icon: "rds", label: "PostgreSQL", sub: "payments + outbox", kind: "data", tab: "payments", metric: "pg" },
+    { id: "relay", x: 470, y: 320, w: 150, h: 56, icon: "lambda", label: "outbox-relay", sub: "EventBridge 1 min", kind: "fn", tab: "queues" },
+    { id: "q_events", x: 470, y: 180, w: 150, h: 56, icon: "sqs_queue", label: "payment-events", sub: "SQS", kind: "queue", tab: "queues", metric: "t5-payment-events" },
+    { id: "dlq_events", x: 470, y: 40, w: 150, h: 56, icon: "sqs_queue", label: "DLQ", sub: "payment-events", kind: "queue", tab: "queues", metric: "t5-payment-events-dlq" },
+    { id: "ledger", x: 660, y: 180, w: 150, h: 56, icon: "lambda", label: "ledger-worker", sub: "double entry", kind: "fn", tab: "ledger" },
+    { id: "pg_ledger", x: 660, y: 40, w: 150, h: 56, icon: "rds", label: "ledger", sub: "PostgreSQL", kind: "data", tab: "ledger", metric: "ledger" },
+    { id: "q_notif", x: 660, y: 320, w: 150, h: 56, icon: "sqs_queue", label: "notifications", sub: "SQS", kind: "queue", tab: "queues", metric: "t5-notifications" },
+    { id: "dlq_notif", x: 660, y: 420, w: 150, h: 56, icon: "sqs_queue", label: "DLQ", sub: "notifications", kind: "queue", tab: "queues", metric: "t5-notifications-dlq" },
+    { id: "webhook", x: 845, y: 320, w: 150, h: 56, icon: "lambda", label: "webhook-worker", sub: "HMAC signature", kind: "fn", tab: "queues" },
+    { id: "receiver", x: 845, y: 180, w: 150, h: 56, icon: "server", label: "Seller", sub: "receiver :8080", tab: "queues" },
+    { id: "deliveries", x: 845, y: 420, w: 150, h: 64, icon: "dynamodb", label: "deliveries", sub: "DynamoDB", kind: "data", tab: "queues", metric: "wh" },
   ],
   edges: [
     ["client", "apigw"], ["apigw", "payment_api"], ["payment_api", "idem", "reserve"], ["payment_api", "fraud"],
@@ -155,8 +156,9 @@ function drawArch(metrics = {}) {
     svg += `<g class="node kind-${n.kind || "ext"}${alert}" data-tab="${n.tab}" tabindex="0">
       <title>${esc(n.label)} ${esc(n.sub || "")}</title>
       <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>
-      <text x="${n.x + 10}" y="${n.y + 19}">${esc(n.label)}</text>
-      ${n.sub ? `<text class="sub" x="${n.x + 10}" y="${n.y + 35}">${esc(n.sub)}</text>` : ""}
+      <image href="icons/${n.icon}.svg" class="ico ico-${n.icon}" x="${n.x + 8}" y="${n.y + 8}" width="26" height="26"/>
+      <text x="${n.x + 42}" y="${n.y + 19}">${esc(n.label)}</text>
+      ${n.sub ? `<text class="sub" x="${n.x + 42}" y="${n.y + 35}">${esc(n.sub)}</text>` : ""}
       ${m ? `<text class="metric" x="${n.x + 10}" y="${n.y + n.h - 8}">${esc(m.text)}</text>` : ""}
     </g>`;
   }
