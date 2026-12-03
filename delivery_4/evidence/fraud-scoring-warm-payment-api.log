@@ -1,0 +1,1 @@
+19:09:29  {"ts":"2026-12-03T00:09:29.436053+00:00","level":"INFO","fn":"t5-payment-api","trace_id":"tr_0658cd2d8f6542c5aa5a887efc5f6d24","payment_id":"pay_01M8WKR3V9JGGR62A19NC043BY","event_id":"e6110825-daa1-4396-a566-a3c7def708f0","msg":"Payment completed","status":"authorized"}

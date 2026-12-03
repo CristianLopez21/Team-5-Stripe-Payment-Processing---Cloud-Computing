@@ -2,4 +2,24 @@
 \section{Conclusions}
 \label{sec:10-conclusions}
 
-% TODO
+The architecture holds for the contract and recovery properties exercised in the local
+vertical slice: idempotent payment creation, transactional outbox publication,
+at-least-once processing with ledger deduplication, and signed webhook delivery. The P4
+contract suite passed against its mock; eight live API scenarios and the end-to-end Floci
+demo passed. The local Scenario~A runs returned no final failures, and Scenario~C recovered
+the recorded ledger/outbox invariants after its database outage.
+
+The answer to whether the architecture holds under the specified workload and failure
+conditions is therefore \emph{partly supported, not yet demonstrated end to end}. D3
+provides a three-AZ, N$-$1 production design and capacity plan; the local prototype does
+not reproduce that AWS topology. Local stepped load showed high latency at 20\,req/s and
+severe errors at 40\,req/s, while the required 80\,req/s step could not be completed after
+the local services stopped. This is evidence of local prototype saturation/degradation,
+not evidence that the D3 AWS design fails or succeeds at its target workload.
+
+The D3 initial and 20$\times$ cost estimates remain design estimates. The team's SLA
+decision is 99.999\,\% primary and 99.99\,\% sensitivity, but AWS availability, RTO/RPO,
+production p95, and the incremental cost of additional resilience options remain
+unvalidated. The architecture is a defensible design supported by local functional and
+recovery evidence; production capacity and failure claims require AWS deployment and
+game-day validation.

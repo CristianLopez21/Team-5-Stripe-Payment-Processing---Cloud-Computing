@@ -1,0 +1,106 @@
+[17:08:59] POST /v1/payments — HTTP 201
+{
+  "payment_id": "pay_01M8WCVHBXWGS9FN811ZW4NDV3",
+  "seller_id": "sel_123",
+  "amount_minor": 2500,
+  "currency": "USD",
+  "status": "authorized",
+  "failure_reason": null,
+  "fraud": {
+    "decision": "allow",
+    "score": 0.12,
+    "fallback_used": false
+  },
+  "trace_id": "tr_75492c1fe4634510973f4ebab56db9e9",
+  "created_at": "2026-12-02T22:08:59.279146Z",
+  "updated_at": "2026-12-02T22:08:59.384270Z"
+}
+[17:08:59] GET /v1/payments/pay_01M8WCVHBXWGS9FN811ZW4NDV3 — HTTP 200
+{
+  "payment_id": "pay_01M8WCVHBXWGS9FN811ZW4NDV3",
+  "seller_id": "sel_123",
+  "amount_minor": 2500,
+  "currency": "USD",
+  "status": "authorized",
+  "failure_reason": null,
+  "trace_id": "tr_75492c1fe4634510973f4ebab56db9e9",
+  "created_at": "2026-12-02T22:08:59.279146Z",
+  "updated_at": "2026-12-02T22:08:59.384270Z",
+  "fraud": {
+    "decision": "allow",
+    "score": 0.12,
+    "fallback_used": false
+  }
+}
+[17:08:59] PostgreSQL outbox
+[
+  {
+    "event_id": "3a527004-da2b-486c-994a-44fc3c1077e0",
+    "event_type": "payment.authorized",
+    "payload": {
+      "status": "authorized",
+      "currency": "USD",
+      "event_id": "3a527004-da2b-486c-994a-44fc3c1077e0",
+      "trace_id": "tr_75492c1fe4634510973f4ebab56db9e9",
+      "seller_id": "sel_123",
+      "event_type": "payment.authorized",
+      "payment_id": "pay_01M8WCVHBXWGS9FN811ZW4NDV3",
+      "occurred_at": "2026-12-02T22:08:59.383088Z",
+      "amount_minor": 2500,
+      "failure_reason": null,
+      "schema_version": 1
+    },
+    "created_at": "2026-12-02T22:08:59.38427+00:00",
+    "sent_at": "2026-12-02T22:08:59.398469+00:00",
+    "attempts": 0
+  }
+]
+[17:09:01] PostgreSQL ledger_journals
+[
+  {
+    "journal_id": "jrn_330cb853b8415e57bd9c93f9e2fb670a",
+    "event_id": "3a527004-da2b-486c-994a-44fc3c1077e0",
+    "currency": "USD",
+    "created_at": "2026-12-02T22:09:00.196269+00:00"
+  }
+]
+[17:09:02] Logs de ledger_worker para el pago
+[
+  "17:09:00  {\"ts\":\"2026-12-02T22:09:00.220800+00:00\",\"level\":\"INFO\",\"fn\":\"t5-ledger-worker\",\"trace_id\":\"tr_75492c1fe4634510973f4ebab56db9e9\",\"payment_id\":\"pay_01M8WCVHBXWGS9FN811ZW4NDV3\",\"event_id\":\"3a527004-da2b-486c-994a-44fc3c1077e0\",\"msg\":\"Ledger journal posted\",\"ledger_journal_id\":\"jrn_330cb853b8415e57bd9c93f9e2fb670a\",\"event_type\":\"payment.authorized\",\"posted_entries\":2}",
+  "17:09:00  {\"ts\":\"2026-12-02T22:09:00.233526+00:00\",\"level\":\"INFO\",\"fn\":\"t5-ledger-worker\",\"trace_id\":\"tr_75492c1fe4634510973f4ebab56db9e9\",\"payment_id\":\"pay_01M8WCVHBXWGS9FN811ZW4NDV3\",\"event_id\":\"3a527004-da2b-486c-994a-44fc3c1077e0\",\"msg\":\"Notification enqueued\",\"ledger_journal_id\":\"jrn_330cb853b8415e57bd9c93f9e2fb670a\"}"
+]
+[17:09:03] DynamoDB webhook deliveries
+[
+  {
+    "delivery_id": {
+      "S": "3a527004-da2b-486c-994a-44fc3c1077e0#http://webhook-receiver:8080/hook"
+    },
+    "event_id": {
+      "S": "3a527004-da2b-486c-994a-44fc3c1077e0"
+    },
+    "payment_id": {
+      "S": "pay_01M8WCVHBXWGS9FN811ZW4NDV3"
+    },
+    "endpoint": {
+      "S": "http://webhook-receiver:8080/hook"
+    },
+    "status": {
+      "S": "delivered"
+    },
+    "attempts": {
+      "N": "1"
+    },
+    "signature": {
+      "S": "t=1796249341,v1=7b6148a1bcbd198045d1ac2de427602b0fedf117d2bafcd7b7b1203ab0260c70"
+    },
+    "updated_at": {
+      "S": "2026-12-02T22:09:01.201017Z"
+    },
+    "expires_at": {
+      "N": "1798841341"
+    },
+    "last_status_code": {
+      "N": "200"
+    }
+  }
+]

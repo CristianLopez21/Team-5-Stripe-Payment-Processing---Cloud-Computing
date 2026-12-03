@@ -1,0 +1,7 @@
+[t=   0.0s] inicio: sonda a 2 req/s sobre GET /v1/payments/pay_chaos_probe
+[t=  10.1s] servicios regionales: SQS HTTP 200, DynamoDB HTTP 200
+[t=  10.2s] FALLA AZ-a: se matan 6 instancias Lambda calientes
+[t=  12.9s] FALLA AZ-a: writer de PostgreSQL detenido (simula failover de 30s hacia otra AZ)
+[t=  13.2s] servicios regionales: SQS HTTP 200, DynamoDB HTTP 200
+[t=  47.7s] RECUPERACIÓN: PostgreSQL disponible de nuevo (standby promovido)
+[t=  90.5s] fin de la observación

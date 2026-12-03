@@ -59,9 +59,9 @@ distributed transaction across PostgreSQL, DynamoDB, and SQS.
         for the lease and then reconciles PostgreSQL. A missing payment row can be safely
         reprocessed with the reserved payment ID. A row still marked \texttt{processing} becomes
         \texttt{pending}, with its outbox event inserted atomically; the bank authorization is
-        never repeated. A terminal row is used to rebuild and save the original response. The
-        proposed contract amendment is still a draft and must be submitted as a contracts-only PR
-        and approved by the affected owners before the code change is merged.
+        never repeated. A terminal row is used to rebuild and save the original response. Any
+        change to lease duration or recovery semantics must preserve the shared idempotency
+        contract between the client, payment API, and persistence layer.
 \end{itemize}
 
 For the local prototype, PostgreSQL runs as a single Docker container so Scenario~C can stop it
@@ -120,7 +120,7 @@ Scenario~A observed an in-flight \texttt{processing} payment before terminating 
 requests, all returned HTTP 201; one needed three attempts and 20.666\,s for lease-based recovery
 to \texttt{pending}. The post-termination p95 was 3,185\,ms, no payment remained
 \texttt{processing}, and no duplicate key was found
-\textbf{[Measured; evidence: \texttt{delivery\_4/evidence/chaos-a/20261201-171031/}]}.
+\textbf{[Measured; evidence: \path{delivery_4/evidence/chaos-a/20261201-171031/}]}.
 The P2 integration suite also exercised recovery with and without a PostgreSQL payment row, all
 terminal payment outcomes, replay and hash conflict, ten concurrent same-key requests, and a
 PostgreSQL outage/recovery. Remaining quantitative results for the overall prototype, including

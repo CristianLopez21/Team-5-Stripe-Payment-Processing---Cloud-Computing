@@ -96,6 +96,7 @@ fi
   echo "API_BASE_URL=$API_BASE_URL"
   echo "QUEUE_EVENTS_URL=$QUEUE_EVENTS_URL"
   echo "QUEUE_NOTIFICATIONS_URL=$QUEUE_NOTIFICATIONS_URL"
+  echo "TABLE_WEBHOOK_DELIVERIES=t5-webhook-deliveries"
   if [[ "$USE_EMULATOR" == "true" ]]; then
     echo "AWS_ENDPOINT_URL=$FLOCI"
     echo "AWS_ACCESS_KEY_ID=test"

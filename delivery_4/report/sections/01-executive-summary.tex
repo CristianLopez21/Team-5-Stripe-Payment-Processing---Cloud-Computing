@@ -2,4 +2,13 @@
 \section{Executive Summary}
 \label{sec:01-executive-summary}
 
-% TODO
+Delivery~1 establishes the workload and service objectives: NFR-05 requires synchronous API latency below 500\,ms at p95 and 2\,s at p99; NFR-07 requires zero RPO for acknowledged financial transactions and ledger entries after a single-AZ failure. WL-01/WL-02 model 20.83 million average and 98.622 million peak requests per hour globally. The source document states 99.99\,\% in NFR-06 (p.~24) and 99.999\,\% in WL-05 (p.~25). Following the team's decision for this report, 99.999\,\% is the primary target and 99.99\,\% is the sensitivity case.
+
+Delivery~2 decomposes the system into payment, fraud, banking, ledger, and supporting services, and adopts event-driven communication, an outbox, CQRS, and orchestrated sagas. Delivery~3 maps that design to regional AWS cells, three Availability Zones, ECS/Fargate, Aurora PostgreSQL, RDS Proxy, MSK and SQS. Its US-East design budgets 87 Fargate tasks initially and 1,740 at 20$\times$, with N$-$1 capacity. The reported aggregate monthly estimates are USD~418{,}921.92 initially and USD~6{,}595{,}033.10 at 20$\times$; no itemized calculator export is present in the repository.
+
+Delivery~4 implements and tests the payment vertical slice locally. An AWS Academy account was not provided for the prototype, so the team used Floci and a local PostgreSQL container; this is not an AWS benchmark. The P4 mock tests, eight live API scenarios, and end-to-end demo validate the recorded contract and processing path. The authorized saturation test was incomplete: it reached 40\,req/s, but did not complete three valid runs at that level or the 80\,req/s step. These observations are local only. The same Terraform can target Learner Lab with \texttt{use\_emulator=false} as documented in \texttt{prototype/README.md}, Section~7. No instructor response was found in \texttt{delivery\_4/evidence/}.
+
+The evidence supports local contract, idempotency, outbox, ledger, and webhook behavior, but it does not establish production AWS capacity, an AWS AZ-failure result, or the 20$\times$ p95. D3's RTO/RPO and capacity figures remain design inputs, not Floci measurements. The final architecture therefore preserves D3's N$-$1, Multi-AZ and RDS Proxy design, adds proposed zonal-shift and retry controls, and identifies the AWS Fault Injection Service tests needed to validate remaining gaps.
+
+\paragraph{Repository and release.}
+Repository: \repourl{}\qquad Final tag: \texttt{v1.0-final} (tag URL to be supplied).

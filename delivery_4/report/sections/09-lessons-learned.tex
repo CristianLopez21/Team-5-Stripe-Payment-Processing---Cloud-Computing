@@ -2,4 +2,21 @@
 \section{Lessons Learned}
 \label{sec:09-lessons-learned}
 
-% TODO
+\subsection{P4}
+\begin{itemize}
+  \item The public contract is the executable boundary for client behavior: its replay
+        response preserves the original 201/402 status; API examples and client expectations
+        should follow the contract rather than informal notes.
+  \item The cross-layer demo must verify asynchronous outcomes, not stop at HTTP~201:
+        the evidence confirmed the outbox event, ledger journal, and webhook-delivery
+        record. Environment prerequisites such as the delivery-table name should be
+        generated and checked before creating a payment.
+  \item Load and fault evidence needs warm-up, provenance, and explicit scope: the
+        incomplete 20/40\,req/s steps are only local observations; Scenario~B is a local
+        Lambda/PostgreSQL fault and Scenario~C does not establish Aurora Multi-AZ behavior.
+\end{itemize}
+
+\subsection{Other Owner Contributions}
+The proposed P1, P2, and P3 lessons remain drafts for their owners to validate and are
+recorded only in \path{delivery_4/evidence/STATUS.md}; they are not attributed to those
+owners as final statements in this report.

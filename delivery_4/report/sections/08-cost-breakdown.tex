@@ -2,4 +2,92 @@
 \section{Final Cost Breakdown}
 \label{sec:08-cost-breakdown}
 
-% TODO
+\subsection{Delivery~3 Cost Baseline}
+Delivery~3 reports aggregate monthly AWS Pricing Calculator estimates for its US East
+(N. Virginia) regional cell. These are design estimates, not Floci costs or an independently
+verified invoice.
+
+\begin{center}
+\small
+\begin{tabular}{p{4.0cm}p{4.0cm}p{6.5cm}}
+\toprule
+Scenario & Monthly cost (USD) & Source \\
+\midrule
+Initial workload & 418,921.92 & D3 README, Section~8; \href{https://calculator.aws/\#/estimate?id=ee2e6c10e112f4131143acb3277d87e005d7ebd7}{Initial Workload estimate} \\
+20$\times$ workload & 6,595,033.10 & D3 README, Section~8; \href{https://calculator.aws/\#/estimate?id=5d3467a190b1abdaa7c3b3aed58cd0dcc69523e8}{20$\times$ Growth estimate} \\
+20$\times$ / initial ratio & 15.74$\times$ & D3 README, Section~8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+D3 states that additional production regions, disaster-recovery resources, and selected
+complementary services are excluded (D3 README, Section~8). No itemized calculator export is
+present in the repository. The aggregate D3 amounts are the final documented baseline totals
+available for the initial and 20$\times$ scenarios; they are not revised all-in totals for
+the additional Delivery~4 options discussed in Subsection~\ref{sec:11-resilience-costs}.
+
+\subsection{Availability Budgets and SLA Decision}
+Delivery~1 specifies 99.99\,\% in NFR-06 (p.~24) and 99.999\,\% in WL-05 (p.~25,
+Section~4.1.5). The team decision adopted for this report is \textbf{99.999\,\% as the
+primary target and 99.99\,\% as the sensitivity case}, satisfying the assignment's
+instruction to justify the design against Delivery~1. For a 30-day month, the error budget
+is \(T(1-S)\), where \(T=2{,}592{,}000\) seconds and \(S\) is target availability:
+25.92 seconds at 99.999\,\% and 259.2 seconds at 99.99\,\%. For a 365-day year, the
+corresponding budgets are 5.256 and 52.56 minutes.
+
+\begin{center}
+\small
+\begin{tabular}{p{3.4cm}p{4.4cm}p{4.4cm}}
+\toprule
+Availability target & Monthly error budget (30 days) & Annual error budget (365 days) \\
+\midrule
+99.999\,\% (primary) & 25.92 s & 5.256 min \\
+99.99\,\% (sensitivity) & 259.2 s (4.32 min) & 52.56 min \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Illustrative Local Failure-Window Comparison}
+The following is a hypothetical calculation of each measured local database-unavailability
+window divided by the monthly error budget. It assumes complete public-API downtime solely to
+compare durations. Floci tests observed partial request failures and do not establish AWS
+availability or SLA consumption.
+
+\begin{center}
+\small
+\begin{tabular}{p{3.0cm}p{3.0cm}p{4.3cm}p{4.3cm}}
+\toprule
+Local run & Elapsed window & Primary 99.999\,\% budget & Sensitivity 99.99\,\% budget \\
+\midrule
+Scenario B & 34.8 s & 134.3\,\% of 25.92 s & 13.4\,\% of 259.2 s \\
+Scenario C & 199.2 s & 768.5\,\% of 25.92 s & 76.9\,\% of 259.2 s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Scenario~B evidence: \path{delivery_4/evidence/chaos-b/20261202-171423/summary.txt}.
+Scenario~C evidence: \path{delivery_4/evidence/chaos-c/20261202-171846/summary.txt}.
+These comparisons are not AWS failover times or SLA measurements.
+
+\subsection{Resilience Resources and Incremental Cost}
+\label{sec:11-resilience-costs}
+\begin{center}
+\small
+\begin{tabular}{p{4.0cm}p{4.6cm}p{5.9cm}}
+\toprule
+Resource & Relationship to D3 baseline & Incremental cost status \\
+\midrule
+Multi-AZ Aurora & Included in D3 architecture: three instances per cluster across three AZs (Section~5.2.3). & Aggregate estimate does not expose a line item; incremental cost is not separable. \\
+RDS Proxy & Included in D3 architecture per cluster (Section~5.2.3). & Aggregate estimate does not expose a line item; incremental cost is not separable. \\
+N$-$1 compute headroom & Included in D3 sizing method: each AZ supports 50\,\% of peak, for 150\,\% aggregate across three AZs (Section~3.2). & Included in the D3 capacity plan; separate price is not available. \\
+ARC zonal shift & Additional to the D3 design described in this report. & Not quantified: no scenario-specific price calculation or itemized estimate is in the repository. \\
+AWS Fault Injection Service game days & Additional operational validation proposed in Delivery~4. & Not quantified: no experiment cadence, action inventory, or pricing calculation is in the repository. \\
+Provisioned Concurrency & Optional alternative/mitigation for Lambda cold starts, not part of the D3 Fargate production design. & Not quantified: no Lambda workload or pricing calculation is available. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The D3 initial and 20$\times$ aggregate amounts therefore remain USD~418{,}921.92/month
+and USD~6{,}595{,}033.10/month, respectively, before unpriced additions. A revised all-in
+total including ARC, game days, or Provisioned Concurrency cannot be calculated from the
+repository. No zero-cost or cost-effectiveness claim is made for those additions.

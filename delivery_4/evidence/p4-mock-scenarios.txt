@@ -1,0 +1,11 @@
+Evidence type: contract-level mock only; not Floci or AWS.
+Generated: 2026-12-02T15:41:11.416598+00:00
+
+PASS approved: HTTP 201 pay_2a98810de88e457986ffd5d44577fe87
+PASS same-key replay: HTTP 201 pay_2a98810de88e457986ffd5d44577fe87
+PASS changed body conflict: HTTP 409
+PASS card declined: HTTP 402 pay_01c8d25db95f4826ba0f1eeedc58a54c
+PASS fraud review: HTTP 201 pay_2b3ff03b14b84dc5b4ca904d607e1a9e
+PASS fraud block: HTTP 402 pay_20571a54d61044a58b6cc665f88edb8d
+PASS bank timeout: HTTP 201 pay_cc765b42ab044fe0b3b4d86b7de8b029
+PASS request validation: HTTP 400

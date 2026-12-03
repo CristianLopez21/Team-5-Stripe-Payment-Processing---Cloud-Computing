@@ -9,9 +9,12 @@ concern the asynchronous path that begins once a payment and its event are commi
 \subsection{Synchronous and Asynchronous Patterns Revisited}
 The prototype validates the end-to-end asynchronous flow
 \[
-\texttt{PostgreSQL (payments + outbox)} \rightarrow \texttt{SQS t5-payment-events}
-\rightarrow \texttt{t5-ledger-worker} \rightarrow \texttt{SQS t5-notifications}
-\rightarrow \texttt{t5-webhook-worker}.
+\begin{array}{rcl}
+\texttt{PostgreSQL (payments + outbox)}
+  &\rightarrow& \texttt{SQS t5-payment-events} \\
+  &\rightarrow& \texttt{t5-ledger-worker} \rightarrow \texttt{SQS t5-notifications} \\
+  &\rightarrow& \texttt{t5-webhook-worker}.
+\end{array}
 \]
 Three properties that were design assertions in Delivery~2 are now exercised by code and tests:
 

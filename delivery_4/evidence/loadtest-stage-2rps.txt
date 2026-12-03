@@ -1,0 +1,10 @@
+requests completed: 20
+successful (HTTP 201/402): 20
+failed: 0
+error rate: 0.00%
+throughput: 2.00 completed requests/s
+successful throughput: 2.00 requests/s
+latency p50: 194.085 ms
+latency p95: 4004.305 ms
+latency p99: 4453.868 ms
+CSV: /home/arlo/proyectos/Team-5-Stripe-Payment-Processing---Cloud-Computing/delivery_4/evidence/loadtest-20261202-175622.csv

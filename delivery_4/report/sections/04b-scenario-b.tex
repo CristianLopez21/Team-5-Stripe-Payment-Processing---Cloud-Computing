@@ -1,134 +1,131 @@
 % OWNER: P1 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
-% Estado: BORRADOR. Las cifras [Measured] se completan en la fase 3 con chaos/scenario_b.sh
-% una vez que P2 y P3 reemplacen los stubs (con stubs la BD no está en el camino de la petición).
+% Medición local Floci; no representa una caída real de AZ de AWS.
 \section{Resilience Analysis: Scenario B --- Availability Zone Failure}
 \label{sec:04b-scenario-b}
 
-\textbf{Failure.} An entire Availability Zone (AZ-a) of the us-east-1 cell goes offline, taking with it every
-resource deployed there: one third of the ECS Fargate tasks, one ALB node, the AZ-a NAT gateway and
-interface endpoints, and the Aurora instances placed in AZ-a, which are the writer of roughly one third
-of the clusters, because writers are spread round-robin (Delivery~3, \S5.2.3).
+\textbf{Production design failure.} An entire Availability Zone of the us-east-1 cell is assumed
+unavailable. Delivery~3 distributes services across three AZs and spreads Aurora writers across
+zones (Sections~4.8 and~5.2.3). The local experiment does not take down an AWS AZ.
 
-\textbf{Requirements in play.} NFR-06 sets 99.99\,\% monthly availability (about 4.32\,min of unplanned
-downtime per month). NFR-07 sets RPO\,=\,0 for acknowledged financial transactions and ledger entries
-under a single-AZ failure. Delivery~3 sizes each AZ for 50\,\% of the regional peak, so the two surviving
-AZs carry the full peak of 16{,}437\,req/s (Table~11 of Delivery~3).
+\textbf{Requirements in play.} The report uses 99.999\,\% as the primary availability target and
+99.99\,\% as the sensitivity case (Delivery~1, WL-05 p.~25 and NFR-06 p.~24;
+Section~\ref{sec:08-cost-breakdown}). NFR-07 requires RPO\,=\,0 for acknowledged financial
+transactions and ledger entries after a single-AZ failure (Delivery~1, p.~24). Delivery~3 budgets
+each AZ to carry 50\,\% of the regional peak; the surviving two are designed to handle
+16{,}437\,req/s (Sections~3.2 and~9.1).
 
-Every figure is tagged \textbf{[Measured]} (prototype, \texttt{chaos/scenario\_b.sh}) or
-\textbf{[D3 / AWS docs]} (design value or documented AWS behavior).
+\textbf{Local-test limitation.} The Floci experiment terminated six warm Lambda containers and
+stopped a single local PostgreSQL container. It did not emulate independent AZs, ALB/Route~53/
+Global Accelerator, Aurora promotion, or production capacity. Results below apply only to this
+local fault-injection setup.
 
 \subsection{Detection}
-\begin{itemize}
-  \item \textbf{Compute.} ALB target-group health checks poll \texttt{GET /healthz} every 10\,s with a
-        5\,s timeout and an unhealthy threshold of 2. Tasks in AZ-a are marked unhealthy within
-        \textbf{about 20\,s} [D3 / AWS docs]. ECS sees the tasks as stopped at the same time and
-        CloudWatch raises the \texttt{HealthyHostCount} and \texttt{RunningTaskCount} alarms.
-  \item \textbf{Load balancer.} Route~53 health checks on the ALB node remove the AZ-a node from DNS.
-        Global Accelerator removes it from the endpoint group [D3 / AWS docs].
-  \item \textbf{Databases.} Aurora detects the loss of a writer instance and starts a failover on its
-        own. No application-side detection is needed [D3 / AWS docs].
-  \item \textbf{Prototype.} The probe sees the first failed request at \textbf{TODO\,s} after the fault
-        [Measured].
-\end{itemize}
+In production, the ALB checks the shallow \texttt{GET /healthz} endpoint every 10\,s, with a
+5\,s timeout and two unhealthy checks; ECS manages Fargate service replacement (Delivery~3,
+Section~7.5). These checks detect an unhealthy task, not necessarily a degraded-but-responsive
+AZ. ARC zonal shift is proposed below for that gray-failure case. Neither mechanism was exercised
+by the Floci test.
+
+The local event log marks termination of six warm Lambda containers at \(t=10.2\) s and stopping
+the PostgreSQL writer at \(t=12.9\) s. The harness writes the termination event before executing
+\texttt{docker kill}; it records the baseline/failure boundary only after that command returns
+(\texttt{prototype/chaos/scenario\_b.sh}). Three probes assigned to the summary's 24-request
+baseline therefore began after the logged fault event: at 10.643\,s and 11.149\,s they returned
+HTTP~000 after 10{,}002/10{,}003\,ms; at 11.654\,s one returned HTTP~503 after 9{,}495\,ms.
+Those are the three highest-latency baseline samples, so the script reports p95 of 9{,}495\,ms.
+This baseline includes probes affected during the termination operation and is not a clean healthy
+baseline. Evidence: \texttt{events.log}, \texttt{probe.csv}, and \texttt{summary.txt} under
+\path{delivery_4/evidence/chaos-b/20261202-171423/}; mechanism: \path{prototype/chaos/scenario_b.sh}.
 
 \subsection{Failover}
-\begin{table}[h]
-\centering\small
-\begin{tabular}{p{3.6cm}p{2.2cm}p{7.6cm}}
+\begin{table}[ht]
+\centering\scriptsize
+\begin{tabular}{p{3.1cm}p{3.5cm}p{7.1cm}}
 \toprule
-Component & Automatic? & Behavior and timeline \\
+Component & D3 design & Evidence and remaining limit \\
 \midrule
-ALB / Global Accelerator & Yes & AZ-a node removed; traffic goes to AZ-b/c in $\sim$20--30\,s [D3 / AWS docs]. \\
-ECS Fargate services & Yes & Service scheduler starts replacement tasks in AZ-b/c; capacity stays at 100\,\% of peak because each AZ is sized at 50\,\% (N$-$1). \\
-Aurora PostgreSQL (DS-01/02/04/06--08) & Yes & A reader in a surviving AZ is promoted to writer. Target $<$30\,s (NFR-06, D3 \S5.2.3). Only the clusters whose writer was in AZ-a fail over. \\
-RDS Proxy & Yes & Keeps client connections open and redirects them to the new writer; in-flight statements fail and are retried. \\
-DynamoDB (DS-03, DS-09) & Not needed & Regional service, replicated across 3 AZs; no failover event. \\
-SQS / Event Log (MSK, RF\,=\,3, min ISR 2) & Yes & SQS is regional. MSK elects new partition leaders on AZ-b/c brokers within seconds. \\
-ElastiCache Valkey (DS-05) & Yes & Replica promoted per shard (1 primary + 2 replicas). Fraud falls back to rules while promotion runs. \\
-NAT, interface endpoints, Network Firewall & Not needed & One per AZ: AZ-b/c keep their own egress path; no cross-AZ dependency. \\
-CloudHSM & Not needed & One HSM per AZ; KMS custom key store stays connected. \\
+ALB / ARC zonal shift & Three-AZ ALB; ARC is proposed & Not covered by the prototype; to be validated with AWS Fault Injection Service (AZ convergence and zonal-shift timing). \\
+ECS Fargate & Three-AZ N$-$1 placement & D3 budgets 87 tasks initially and 1,740 at 20$\times$. A lost AZ removes one third of equally distributed tasks; the surviving two are designed for full peak load (Sections~3.2 and~9.1). \\
+Aurora PostgreSQL & Three instances per cluster, one per AZ & D3 targets promotion below 30\,s (Section~5.2.3); actual AWS failover timing is not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+RDS Proxy & Per-cluster endpoint & D3 designs connection pooling across failover (Section~5.2.3); proxy reconnection is not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+DynamoDB & DS-03 and DS-09 & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+SQS / MSK & SQS queues and MSK event log & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+ElastiCache Valkey & DS-05 fraud-feature cache & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+Zonal network services & NAT, endpoints, and firewall distributed by AZ & Not covered by the prototype; to be validated with AWS Fault Injection Service (cross-AZ behavior). \\
+CloudHSM / KMS & Security services in the D3 design & Not covered by the prototype; to be validated with AWS Fault Injection Service (per-AZ recovery). \\
 \bottomrule
 \end{tabular}
-\caption{Failover behavior per component under the loss of AZ-a.}
+\caption{D3 design coverage and local-evidence limits for a single-AZ failure.}
+\label{tab:scenario-b-failover}
 \end{table}
 
-No component on the payment path needs manual intervention. \textbf{Prototype:} the script kills every
-warm Lambda instance and stops the PostgreSQL writer for 30\,s, which stands in for the Aurora promotion.
-The first valid response after the fault arrives \textbf{TODO\,s} later [Measured]. That is the cold start
-of a new Lambda instance.
+In the local run, PostgreSQL was unavailable for 34.8\,s including restart; the first non-5xx,
+non-timeout response after termination arrived 36.0\,s later. These are local observations from
+the run's \texttt{summary.txt} and \texttt{events.log}, not AWS failover measurements.
 
 \subsection{Recovery}
-When AZ-a returns, no traffic shifts back to it on its own: ECS rebalances tasks across the three AZs
-(\texttt{AZ rebalancing}), the ALB health checks re-admit the AZ-a node after two healthy checks
-($\sim$20\,s), and the old Aurora writer rejoins its cluster as a \emph{reader}, so the promoted writer
-stays the writer.
+The local run observed PostgreSQL restart and Lambda containers returning; it did not test AWS
+AZ rebalancing or Aurora writer reintegration. Production recovery times are not measured by this
+prototype and should be validated with AWS Fault Injection Service.
 
-\textbf{Split-brain risk.} Aurora uses a shared, quorum-replicated storage volume (4 of 6 copies needed to
-write). The old writer cannot accept writes after it is demoted, so two writers can never coexist. MSK
-fences the old partition leaders through controller epochs, and DynamoDB and SQS are regional. The only
-real exposure would be an application cache that pins the old writer endpoint. RDS Proxy and the cluster
-writer endpoint (DNS) remove that risk, provided the services never connect to instance endpoints.
+\textbf{Split-brain risk.} D3 describes Aurora storage across three AZs and a write quorum
+(Section~5.2). This design statement is not a prototype observation. Writer fencing and
+messaging-service failover were not tested here.
 
 \subsection{Data Loss (RPO)}
-\begin{table}[h]
+\begin{table}[ht]
 \centering\small
-\begin{tabular}{p{4.3cm}p{1.6cm}p{7.5cm}}
+\begin{tabular}{p{4.0cm}p{2.1cm}p{8.0cm}}
 \toprule
-Store & RPO & Reason \\
+Store & RPO status & Basis and limitation \\
 \midrule
-Aurora (payments, ledger, \dots) & 0 & A commit is acknowledged only after 4 of 6 storage copies in 3 AZs persist it; one AZ holds only 2 copies (NFR-07). \\
-DynamoDB (idempotency, webhooks) & 0 & Writes acknowledged after replication across AZs. \\
-SQS & 0 & Messages stored redundantly across AZs. \\
-MSK Event Log & 0 & \texttt{acks=all} with min in-sync replicas 2 of RF 3. \\
-ElastiCache (fraud features) & seconds & Asynchronous replication; lost features are rebuilt from the Event Log. Not a financial record. \\
+Aurora (payments, ledger, \dots) & 0 (D3 objective) & D3's three-AZ storage design is intended to support NFR-07; this prototype does not verify its AWS RPO. \\
+DynamoDB (idempotency, webhooks) & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+SQS & Not measured & Not covered by the prototype; to be validated with AWS Fault Injection Service. \\
+MSK Event Log & Not measured & D3 replication and acknowledgment settings were not exercised in this test. \\
+ElastiCache (fraud features) & Not measured & Cache loss tolerance was not tested; it is not the financial system of record in D3. \\
 \bottomrule
 \end{tabular}
-\caption{RPO per store under a single-AZ failure.}
+\caption{RPO evidence and limits under a single-AZ failure.}
 \end{table}
 
-In-flight requests that had not committed are lost and retried by the client with the \emph{same}
-\texttt{Idempotency-Key}, so retries never produce a double charge. \textbf{Prototype:} after recovery,
-the number of \texttt{authorized} payments equals the number of ledger journals: \textbf{TODO} [Measured].
+The API contract asks clients to retry database-unavailable responses using the same
+\texttt{Idempotency-Key} (\texttt{prototype/contracts/openapi.yaml}, HTTP~503 response).
+Whether the production write path prevents duplicate charges across an AZ failure requires a
+production write-path test. Scenario~B used a GET-only probe and did not measure payment/ledger
+consistency after recovery.
 
 \subsection{User Impact}
-\begin{itemize}
-  \item \textbf{Payment API.} About one third of in-flight requests (those routed to AZ-a) fail or time
-        out during the first $\sim$20--30\,s. Requests to clusters whose writer was in AZ-a get
-        \texttt{503 Retry-After} for the promotion window ($<$30\,s). Every other request is unaffected.
-  \item \textbf{Estimated unavailability:} $\sim$30\,s of partial degradation, about 12\,\% of the 4.32\,min
-        monthly budget of NFR-06, with no full outage.
-  \item \textbf{Asynchronous features} (ledger posting, webhooks, notifications) are delayed but not lost:
-        messages wait in SQS/MSK and drain once consumers are rescheduled.
-  \item \textbf{Prototype:} TODO failed requests out of TODO; p95 during the fault TODO\,ms against a
-        baseline of TODO\,ms [Measured].
-\end{itemize}
+The local run recorded 169 probes, with 68 timeouts/5xx overall: 53 HTTP~503 and 15 HTTP~000.
+There were 65 failures during the fault phase and zero among the 80 probes after recovery; the
+101 HTTP~404 responses were expected for the nonexistent-payment GET probe. Failure/recovery p95
+values were 10{,}011/56\,ms; the reported 9{,}495\,ms baseline is contaminated as described
+above. Counts and percentiles are from
+\path{delivery_4/evidence/chaos-b/20261202-171423/summary.txt}; per-probe status and latency
+are in \texttt{probe.csv}. The GET-only probe did not measure ledger or webhook backlog.
 
 \subsection{Proposed Architecture Changes}
 \begin{enumerate}
-  \item \textbf{Zonal shift with ARC.} Pair the ALB with Amazon Application Recovery Controller zonal
-        shift, so operators (or zonal autoshift) can drain a \emph{degraded but not dead} AZ (gray failure)
-        that health checks do not catch.
-  \item \textbf{Shorter health-check window on the payment path.} Use a 5\,s interval for the Edge Gateway
-        and Payment Orchestrator target groups. Detection drops from $\sim$20\,s to $\sim$10\,s.
-  \item \textbf{Client retry policy in the SDK.} Exponential backoff with jitter on 503 and connection
-        errors, always reusing the \texttt{Idempotency-Key}, so the failover window turns into latency
-        instead of errors.
-  \item \textbf{Game-day testing.} Run AWS Fault Injection Service AZ power-interruption scenarios every
-        quarter to measure the real promotion time, which Delivery~3 left to be measured.
+  \item \textbf{ARC zonal shift.} Add an operator-controlled zonal shift procedure for a degraded
+        but responsive AZ; validate the routing behavior and runbook with AWS Fault Injection Service.
+  \item \textbf{Health-check tuning.} Evaluate the D3 10\,s interval, 5\,s timeout, and two
+        unhealthy checks against false positives in a game day; no new interval or improvement is assumed.
+  \item \textbf{Client retries.} Use bounded exponential backoff and jitter for 503/connection
+        errors, reusing the original \texttt{Idempotency-Key} and honoring \texttt{Retry-After}.
+  \item \textbf{Game days.} Use AWS Fault Injection Service to measure actual AWS failover and
+        recovery; local Floci results cannot provide those timings.
 \end{enumerate}
 
 \subsection{Cost-Effectiveness vs. the SLA}
-The N$-$1 sizing of Delivery~3 already pays for this scenario: one third of the compute is spare capacity
-at peak (cost in Section~\ref{sec:08-cost-breakdown}). The proposed changes are cheap:
-\begin{itemize}
-  \item ARC zonal shift has no additional charge for ALB.
-  \item Shorter health checks and client retries cost nothing.
-  \item FIS is billed per action-minute (a few dollars per experiment).
-\end{itemize}
-Without them, an undetected gray failure could consume the whole 4.32\,min monthly budget in a single
-event, so they are justified.
+The report uses 99.999\,\% as primary (25.92\,s monthly error budget) and 99.99\,\% as sensitivity
+(259.2\,s; Section~\ref{sec:08-cost-breakdown}). If the local 34.8\,s PostgreSQL-unavailability
+window were conservatively counted as complete API downtime, it would equal 134.3\,\% and 13.4\,\%
+of those budgets, respectively. This is hypothetical only: the experiment ran on Floci and partial
+probe failures cannot establish AWS availability.
 
-\textbf{Note for the team (TODO, resolve before submitting).} Delivery~1 states 99.99\,\% in NFR-06 but
-99.999\,\% (about 26\,s per month) in WL-05. Under 99.999\,\%, a single $\sim$30\,s AZ event would already
-exceed the monthly budget, and multi-region active-active failover would be required. Agree on one value
-and use it in every section.
+D3's N$-$1 sizing budgets 150\,\% of peak compute across three AZs, leaving two AZs sized for the
+full peak (Section~3.2). Multi-AZ Aurora, RDS Proxy, and N$-$1 are part of the D3 design baseline;
+their individual prices cannot be isolated from the aggregate estimate. ARC, AWS Fault Injection
+Service game days, and Provisioned Concurrency are additional options whose incremental costs are
+not quantified because no itemized D3 calculator export or scenario-specific price calculation is
+present in the repository.

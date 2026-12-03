@@ -1,0 +1,32 @@
+[t=   0.1s] Load started at 3 req/s on POST /v1/payments (seller sel_chaos_c_20261202-171846)
+[t=   0.3s] depth[baseline]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t=  16.3s] DATABASE DOWN: t5-postgres stopped (modeling Aurora Multi-AZ failover window)
+[t=  29.2s] depth[outage]: payment-events=34 notifications=0 events-dlq=0 notif-dlq=0
+[t=  39.5s] depth[outage]: payment-events=24 notifications=0 events-dlq=0 notif-dlq=0
+[t=  49.7s] depth[outage]: payment-events=24 notifications=0 events-dlq=0 notif-dlq=0
+[t=  62.3s] depth[outage]: payment-events=14 notifications=0 events-dlq=0 notif-dlq=0
+[t=  72.5s] depth[outage]: payment-events=4 notifications=0 events-dlq=0 notif-dlq=0
+[t=  82.7s] depth[outage]: payment-events=4 notifications=0 events-dlq=0 notif-dlq=0
+[t=  95.3s] depth[outage]: payment-events=10 notifications=0 events-dlq=0 notif-dlq=0
+[t= 105.4s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 115.6s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 128.2s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 138.3s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 148.5s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 161.1s] depth[outage]: payment-events=4 notifications=0 events-dlq=0 notif-dlq=0
+[t= 171.3s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 181.4s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 194.0s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 204.2s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 214.3s] depth[outage]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0
+[t= 215.6s] DATABASE RECOVERED after 199.242s; draining backlog
+[t= 229.3s] depth[recovery]: payment-events=43 notifications=9 events-dlq=0 notif-dlq=0
+[t= 240.6s] depth[recovery]: payment-events=117 notifications=3 events-dlq=0 notif-dlq=0
+[t= 253.3s] depth[recovery]: payment-events=212 notifications=6 events-dlq=0 notif-dlq=0
+[t= 263.6s] depth[recovery]: payment-events=297 notifications=10 events-dlq=0 notif-dlq=0
+[t= 273.7s] depth[recovery]: payment-events=264 notifications=10 events-dlq=0 notif-dlq=0
+[t= 286.4s] depth[recovery]: payment-events=204 notifications=0 events-dlq=0 notif-dlq=0
+[t= 296.6s] depth[recovery]: payment-events=125 notifications=10 events-dlq=0 notif-dlq=0
+[t= 306.7s] depth[recovery]: payment-events=55 notifications=10 events-dlq=0 notif-dlq=0
+[t= 319.3s] depth[recovery]: payment-events=1 notifications=3 events-dlq=0 notif-dlq=0
+[t= 321.8s] depth[final]: payment-events=0 notifications=0 events-dlq=0 notif-dlq=0

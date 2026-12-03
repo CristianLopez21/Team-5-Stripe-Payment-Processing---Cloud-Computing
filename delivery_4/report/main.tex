@@ -1,9 +1,18 @@
-% OWNER: P4. Placeholder mínimo: reemplazar el preámbulo por la plantilla de la Delivery 3
-% para mantener el mismo estilo. Salida final: group5_delivery4.pdf
+% OWNER: P4. Delivery 3 has no retained TeX template in repository history.
 \documentclass[11pt]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{graphicx,booktabs,longtable,hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+
+\newcommand{\repourl}[1]{%
+  \if\relax\detokenize{#1}\relax
+    \textit{Repository URL to be supplied}%
+  \else
+    \url{#1}%
+  \fi
+}
 
 \title{Stripe Payment Processing\\Delivery 4 --- Prototype, Resilience \& Final Architecture}
 \author{Team 5 --- Cloud Computing, Universidad Distrital Francisco Jos\'e de Caldas}

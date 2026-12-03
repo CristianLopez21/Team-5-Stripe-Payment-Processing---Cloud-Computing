@@ -1,0 +1,15 @@
+Floci: http://localhost:4566
+
+cola                        visibles  en vuelo  retrasados
+t5-payment-events                 34         0           0
+t5-payment-events-dlq              0         0           0
+t5-notifications                  13         0           0
+t5-notifications-dlq               0         0           0
+
+función               runtime      memoria  timeout
+t5-bank-sim           python3.12       256       10
+t5-fraud-scoring      python3.12       256       10
+t5-ledger-worker      python3.12       256       10
+t5-outbox-relay       python3.12       256       10
+t5-payment-api        python3.12       256       15
+t5-webhook-worker     python3.12       256       10
