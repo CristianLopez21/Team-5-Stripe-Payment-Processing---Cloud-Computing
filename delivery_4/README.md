@@ -32,10 +32,6 @@ delivery_4/
 ├── README.md
 ├── group5_delivery4.pdf
 ├── diagrams/
-│   ├── README.md
-│   ├── render_diagrams.py, awsdraw.py
-│   ├── icons/
-│   └── diagram exports (*.png)
 ├── evidence/
 │   ├── STATUS.md
 │   ├── chaos-a/, chaos-b/, chaos-c/
@@ -60,4 +56,4 @@ For requirements, setup, execution, tests, and troubleshooting, see the [prototy
 
 ## Final Delivery
 
-The definitive, revised project report is [group5_final_report.pdf](<../final _delivery/group5_final_report.pdf>). In the current repository, its directory is named `final _delivery/` (with a space), rather than `final_delivery/`.
+The definitive, revised report integrates the results of all four deliveries, including the architecture, local prototype validation, resilience analysis, production projections, and cost estimates. See the [final_delivery/ folder](../final_delivery/) and its [group5_final_report.pdf](../final_delivery/group5_final_report.pdf). The local experiments demonstrate functional feasibility; production-scale AWS performance, availability, and recovery still require AWS validation.
