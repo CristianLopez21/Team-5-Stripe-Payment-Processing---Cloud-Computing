@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 [[ -f .env.generated ]] || {
-  echo "Falta .env.generated; ejecuta ./setup.sh primero." >&2
+  echo ".env.generated is missing; run ./setup.sh first." >&2
   exit 1
 }
 

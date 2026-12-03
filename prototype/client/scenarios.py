@@ -126,7 +126,7 @@ def _create_with_token(api_base_url, token):
 def main():
     api_base_url = os.environ.get("API_BASE_URL")
     if not api_base_url:
-        raise SystemExit("API_BASE_URL no está definido; ejecuta `make demo` o exporta .env.generated.")
+        raise SystemExit("API_BASE_URL is not set; run `make demo` or export .env.generated.")
     run_scenarios(api_base_url)
 
 

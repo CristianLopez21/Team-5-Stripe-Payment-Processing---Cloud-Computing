@@ -47,7 +47,7 @@ def _run(command, *, timeout=30):
     )
     if result.returncode:
         raise DemoError(
-            f"Comando falló ({result.returncode}): {' '.join(command)}\n"
+            f"Command failed ({result.returncode}): {' '.join(command)}\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
     return result.stdout.strip()
@@ -57,7 +57,7 @@ def _psql_json(query):
     db_user = os.environ.get("DB_USER")
     db_name = os.environ.get("DB_NAME")
     if not db_user or not db_name:
-        raise DemoError("Faltan DB_USER/DB_NAME; carga prototype/.env.generated.")
+        raise DemoError("DB_USER/DB_NAME are missing; load prototype/.env.generated.")
     output = _run([
         "docker", "exec", "t5-postgres",
         "psql", "-X", "-A", "-t", "-q",
@@ -66,12 +66,12 @@ def _psql_json(query):
     try:
         return json.loads(output)
     except json.JSONDecodeError as error:
-        raise DemoError(f"psql no devolvió JSON: {output!r}") from error
+        raise DemoError(f"psql did not return JSON: {output!r}") from error
 
 
 def _outbox_rows(payment_id):
     if not _PAYMENT_ID.fullmatch(payment_id):
-        raise DemoError(f"payment_id no cumple el patrón del contrato: {payment_id!r}")
+        raise DemoError(f"payment_id does not match the contract pattern: {payment_id!r}")
     query = (
         "SELECT COALESCE(json_agg(row_to_json(r)), '[]'::json) "
         "FROM (SELECT event_id::text AS event_id, event_type, payload, created_at, "
@@ -103,14 +103,14 @@ def _webhook_items(event_id):
     table_name = os.environ.get("TABLE_WEBHOOK_DELIVERIES")
     if not table_name:
         raise DemoError(
-            "TABLE_WEBHOOK_DELIVERIES no está definido. Pide a P1 que exponga "
-            "la variable en el entorno de demo (.env.generated); no se inventa "
-            "ni se escribe el nombre del recurso en el cliente."
+            "TABLE_WEBHOOK_DELIVERIES is not set. Ask P1 to expose the "
+            "variable in the demo environment (.env.generated); the client does "
+            "not invent or hardcode the resource name."
         )
     if not shutil.which("aws"):
         raise DemoError(
-            "Falta AWS CLI para consultar la tabla DynamoDB desde el host. "
-            "Instálalo o solicita una forma de consulta estándar compatible con Floci."
+            "AWS CLI is required to query the DynamoDB table from the host. "
+            "Install it or request a standard Floci-compatible query method."
         )
 
     command = [
@@ -128,23 +128,23 @@ def _webhook_items(event_id):
     try:
         response = json.loads(output)
     except json.JSONDecodeError as error:
-        raise DemoError(f"AWS CLI no devolvió JSON: {output!r}") from error
+        raise DemoError(f"AWS CLI did not return JSON: {output!r}") from error
     return response.get("Items", [])
 
 
 def run_demo(api_base_url, wait_seconds):
     if not api_base_url:
-        raise DemoError("API_BASE_URL no está definido; ejecuta `make demo`.")
+        raise DemoError("API_BASE_URL is not set; run `make demo`.")
     if not os.environ.get("TABLE_WEBHOOK_DELIVERIES"):
         raise DemoError(
-            "TABLE_WEBHOOK_DELIVERIES no está definido. Pide a P1 que exponga "
-            "la variable en el entorno de demo (.env.generated); no se inventa "
-            "ni se escribe el nombre del recurso en el cliente."
+            "TABLE_WEBHOOK_DELIVERIES is not set. Ask P1 to expose the "
+            "variable in the demo environment (.env.generated); the client does "
+            "not invent or hardcode the resource name."
         )
     if not shutil.which("aws"):
         raise DemoError(
-            "Falta AWS CLI para consultar la tabla DynamoDB desde el host. "
-            "Instálalo o solicita una forma de consulta estándar compatible con Floci."
+            "AWS CLI is required to query the DynamoDB table from the host. "
+            "Install it or request a standard Floci-compatible query method."
         )
 
     body = {
@@ -163,24 +163,24 @@ def run_demo(api_base_url, wait_seconds):
     )
     _print_step(f"POST /v1/payments — HTTP {response.status_code}", response.body)
     if response.status_code != 201:
-        raise DemoError(f"El pago de demostración debía autorizarse; HTTP {response.status_code}.")
+        raise DemoError(f"The demo payment was expected to be authorized; got HTTP {response.status_code}.")
 
     payment_id = response.body.get("payment_id")
     if not isinstance(payment_id, str) or not _PAYMENT_ID.fullmatch(payment_id):
-        raise DemoError(f"Respuesta sin payment_id válido del contrato: {response.body!r}")
+        raise DemoError(f"Response lacks a contract-valid payment_id: {response.body!r}")
 
     payment = request_json(api_base_url, "GET", f"/v1/payments/{payment_id}")
     _print_step(f"GET /v1/payments/{payment_id} — HTTP {payment.status_code}", payment.body)
     if payment.status_code != 200:
-        raise DemoError(f"GET del pago devolvió HTTP {payment.status_code}.")
+        raise DemoError(f"GET payment returned HTTP {payment.status_code}.")
 
     outbox = _outbox_rows(payment_id)
     _print_step("PostgreSQL outbox", outbox)
     if not outbox:
-        raise DemoError(f"No se encontró fila outbox para {payment_id}.")
+        raise DemoError(f"No outbox row found for {payment_id}.")
     event_id = outbox[0].get("event_id")
     if not isinstance(event_id, str) or not _EVENT_ID.fullmatch(event_id):
-        raise DemoError(f"Fila outbox con event_id inválido: {outbox[0]!r}")
+        raise DemoError(f"Outbox row has an invalid event_id: {outbox[0]!r}")
 
     deadline = time.monotonic() + wait_seconds
     ledger = []
@@ -192,14 +192,14 @@ def run_demo(api_base_url, wait_seconds):
     _print_step("PostgreSQL ledger_journals", ledger)
     if not ledger:
         raise DemoError(
-            f"No apareció el journal para {payment_id} en {wait_seconds}s; "
-            "revisa `make logs FN=ledger_worker` y las colas."
+            f"No journal appeared for {payment_id} within {wait_seconds}s; "
+            "check `make logs FN=ledger_worker` and the queues."
         )
 
     logs = _ledger_log(payment_id)
-    _print_step("Logs de ledger_worker para el pago", logs)
+    _print_step("ledger_worker logs for the payment", logs)
     if not logs:
-        print("AVISO: no se encontró log coincidente en la última hora.")
+        print("WARNING: no matching log line found in the last hour.")
 
     webhook = []
     while time.monotonic() < deadline:
@@ -209,7 +209,7 @@ def run_demo(api_base_url, wait_seconds):
         time.sleep(min(2, max(0, deadline - time.monotonic())))
     _print_step("DynamoDB webhook deliveries", webhook)
     if not webhook:
-        raise DemoError(f"No apareció webhook delivery para event_id={event_id}.")
+        raise DemoError(f"No webhook delivery appeared for event_id={event_id}.")
 
 
 def main():
@@ -217,7 +217,7 @@ def main():
     parser.add_argument("--wait-seconds", type=float, default=90)
     args = parser.parse_args()
     if args.wait_seconds < 0:
-        parser.error("--wait-seconds debe ser >= 0")
+        parser.error("--wait-seconds must be >= 0")
     try:
         run_demo(os.environ.get("API_BASE_URL"), args.wait_seconds)
     except (DemoError, OSError, subprocess.SubprocessError) as error:

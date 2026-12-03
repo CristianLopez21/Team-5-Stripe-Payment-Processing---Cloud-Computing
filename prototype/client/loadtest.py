@@ -192,11 +192,11 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.rps <= 0 or args.duration <= 0 or args.concurrency <= 0 or args.timeout <= 0:
-        parser.error("--rps, --duration, --concurrency y --timeout deben ser positivos")
+        parser.error("--rps, --duration, --concurrency and --timeout must be positive")
 
     api_base_url = os.environ.get("API_BASE_URL")
     if not api_base_url:
-        parser.error("API_BASE_URL no está definido; carga prototype/.env.generated")
+        parser.error("API_BASE_URL is not set; load prototype/.env.generated")
 
     output = args.output or (
         DEFAULT_OUTPUT_DIR
