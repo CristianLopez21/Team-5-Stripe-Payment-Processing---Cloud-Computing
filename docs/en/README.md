@@ -35,6 +35,8 @@ make dashboard        # opens http://127.0.0.1:8090 in the browser
 |---|---|
 | `delivery_1/` … `delivery_3/` | PDF reports and diagrams of deliveries 1 to 3. |
 | `delivery_4/group5_delivery4.pdf` | Final report (LaTeX source in `delivery_4/report/`). |
+| `delivery_4/group5_prototype_report.pdf` | Prototype report: build history, implementation, tests and results with charts (source in `delivery_4/prototype_report/`). |
+| `delivery_4/diagrams/` | Cloud diagrams drawn with the AWS Architecture Icons and their generator. |
 | `delivery_4/evidence/` | Raw evidence: demo, scenarios, load, chaos A/B/C, webhook retries. Index in `STATUS.md`. |
 | `prototype/` | The prototype: Terraform, Lambda code, contracts, client, chaos, tests and dashboard. |
 | `prototype/contracts/` | Frozen contracts (v1.0): OpenAPI, events, SQL schema, DynamoDB tables, resource names. |

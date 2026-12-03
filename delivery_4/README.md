@@ -1,6 +1,8 @@
 # Delivery 4: Prototype, Resilience and Final Architecture
 
 Final report: [`group5_delivery4.pdf`](group5_delivery4.pdf) (LaTeX source in [`report/`](report/)).
+Prototype report: [`group5_prototype_report.pdf`](group5_prototype_report.pdf) (LaTeX source and chart generator in [`prototype_report/`](prototype_report/)).
+Cloud diagrams with the AWS Architecture Icons: [`diagrams/`](diagrams/README.md).
 
 The delivery implements UC-01 Make a Payment as a vertical slice, analyzes three failure
 scenarios, and revises the software and cloud architectures of Deliveries 2 and 3.
@@ -24,6 +26,7 @@ measured value in the report is marked as local and is never presented as an AWS
 | Path | Content |
 |---|---|
 | `group5_delivery4.pdf` | Final integrated report |
+| `group5_prototype_report.pdf` | Prototype report (history, implementation, tests, results) |
 | `report/` | LaTeX source, one file per section |
 | `evidence/` | Raw evidence: demo and scenario output, load tests, chaos A/B/C, webhook retry run, Floci screenshot |
 | `evidence/STATUS.md` | Index of the evidence and its known limits |

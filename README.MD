@@ -17,7 +17,7 @@ validated its critical workflow with a working vertical-slice prototype.
 | 1 — Requirements & workload | [`delivery_1/group5_delivery1.pdf`](delivery_1/group5_delivery1.pdf) | Actors, use cases, 14 functional requirements, NFRs (p95 < 500 ms, RPO = 0, 99.99 %/99.999 %), workload model: 20.83 M req/h average, 98.62 M req/h peak |
 | 2 — Software architecture | [`delivery_2/group5_Delivery2.pdf`](delivery_2/group5_Delivery2.pdf) | Cloud-independent services, data ownership (DS-01…DS-13), transactional outbox, double-entry ledger, idempotency, sync/async communication, ADRs |
 | 3 — Cloud architecture & scalability | [`delivery_3/group5_delivery_3.pdf`](delivery_3/group5_delivery_3.pdf) | AWS regional cells over three AZs, ECS Fargate, Aurora PostgreSQL + RDS Proxy, DynamoDB, MSK + SQS, security, operations, 20× growth, cost (USD 418,921.92/month initial, USD 6,595,033.10 at 20×) |
-| 4 — Prototype, resilience & final architecture | [`delivery_4/group5_delivery4.pdf`](delivery_4/group5_delivery4.pdf) | UC-01 vertical slice, failure scenarios A/B/C, revised architecture and ADRs, quantitative analysis, final cost with resilience delta |
+| 4 — Prototype, resilience & final architecture | [`delivery_4/group5_delivery4.pdf`](delivery_4/group5_delivery4.pdf) · prototype report [`delivery_4/group5_prototype_report.pdf`](delivery_4/group5_prototype_report.pdf) | UC-01 vertical slice, failure scenarios A/B/C, revised architecture and ADRs, quantitative analysis, final cost with resilience delta |
 
 ## The prototype
 
@@ -58,7 +58,7 @@ Full instructions, the test client, chaos scenarios and troubleshooting are in
 | Path | Content |
 |---|---|
 | `delivery_1/` … `delivery_3/` | Reports and diagrams of Deliveries 1–3 |
-| `delivery_4/` | Final report (`group5_delivery4.pdf` and LaTeX source), evidence, internal work plan |
+| `delivery_4/` | Final report (`group5_delivery4.pdf` and LaTeX source), prototype report (`group5_prototype_report.pdf`), AWS-icon diagrams, evidence, internal work plan |
 | `prototype/` | Terraform, Lambda source, contracts, test client, chaos scenarios, tests, dashboard |
 | `docs/en/` | Project documentation: architecture, how to run, cases, results, dashboard, demo and presentation guides |
 | `docs/es/` | Internal team copy of the documentation, in Spanish |

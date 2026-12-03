@@ -36,6 +36,8 @@ make dashboard        # abre http://127.0.0.1:8090 en el navegador
 |---|---|
 | `delivery_1/` … `delivery_3/` | Informes PDF y diagramas de las entregas 1 a 3. |
 | `delivery_4/group5_delivery4.pdf` | Informe final (fuente LaTeX en `delivery_4/report/`). |
+| `delivery_4/group5_prototype_report.pdf` | Informe del prototipo: historia del desarrollo, implementación, pruebas y resultados con gráficas (fuente en `delivery_4/prototype_report/`). |
+| `delivery_4/diagrams/` | Diagramas de nube con los íconos de arquitectura de AWS y su generador. |
 | `delivery_4/evidence/` | Evidencia cruda: demo, escenarios, carga, caos A/B/C, reintentos de webhooks. Índice en `STATUS.md`. |
 | `prototype/` | El prototipo: Terraform, código de las Lambdas, contratos, cliente, caos, pruebas y dashboard. |
 | `prototype/contracts/` | Contratos congelados (v1.0): OpenAPI, eventos, esquema SQL, tablas DynamoDB, nombres de recursos. |
