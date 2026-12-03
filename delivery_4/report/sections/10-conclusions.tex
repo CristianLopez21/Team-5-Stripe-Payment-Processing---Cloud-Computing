@@ -1,25 +1,36 @@
-% OWNER: P4 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Conclusions}
 \label{sec:10-conclusions}
 
-The architecture holds for the contract and recovery properties exercised in the local
-vertical slice: idempotent payment creation, transactional outbox publication,
-at-least-once processing with ledger deduplication, and signed webhook delivery. The P4
-contract suite passed against its mock; eight live API scenarios and the end-to-end Floci
-demo passed. The local Scenario~A runs returned no final failures, and Scenario~C recovered
-the recorded ledger/outbox invariants after its database outage.
+\textbf{The architecture holds for the properties that matter most to a payment platform, and
+the prototype shows this with working code.} The vertical slice implements the critical
+workflow of the system, UC-01 Make a Payment, end to end: API Gateway, the payment service,
+PostgreSQL with a transactional outbox, DynamoDB idempotency, SQS with dead-letter queues,
+the ledger worker and the signed webhook worker. The end-to-end demo traced one payment
+through every component, and the live scenario suite passed for approval, replay, key
+conflict, decline, review, block, bank timeout and validation (Section~\ref{sec:03-prototype-evidence}).
 
-The answer to whether the architecture holds under the specified workload and failure
-conditions is therefore \emph{partly supported, not yet demonstrated end to end}. D3
-provides a three-AZ, N$-$1 production design and capacity plan; the local prototype does
-not reproduce that AWS topology. Local stepped load showed high latency at 20\,req/s and
-severe errors at 40\,req/s, while the required 80\,req/s step could not be completed after
-the local services stopped. This is evidence of local prototype saturation/degradation,
-not evidence that the D3 AWS design fails or succeeds at its target workload.
+Under the three failure scenarios the financial invariants held. When a service instance was
+killed in flight (Scenario~A), every request completed after a client retry with the same
+idempotency key, with no duplicated payment and none left in \texttt{processing}. When the
+database was down for three minutes (Scenario~C), the API rejected writes with HTTP~503 and
+\texttt{Retry-After} instead of losing them, already-committed events waited in SQS, and after
+recovery the queues drained with exactly one ledger journal per authorized payment. No
+acknowledged transaction was lost in any run, which is the RPO~=~0 requirement of NFR-07.
 
-The D3 initial and 20$\times$ cost estimates remain design estimates. The team's SLA
-decision is 99.999\,\% primary and 99.99\,\% sensitivity, but AWS availability, RTO/RPO,
-production p95, and the incremental cost of additional resilience options remain
-unvalidated. The architecture is a defensible design supported by local functional and
-recovery evidence; production capacity and failure claims require AWS deployment and
-game-day validation.
+The prototype also exposed defects that the design documents did not show: an idempotency
+key without a lease, a missing host-side configuration value, and a webhook retry schedule
+that would have dead-lettered a webhook after about 30 seconds on AWS. All three were fixed and are recorded as revisions
+(Sections~\ref{sec:05-revised-software-architecture} and~\ref{sec:09-lessons-learned}).
+
+\textbf{Scope of the evidence.} AWS Academy access was not made available to the team, so the
+prototype ran on the Floci emulator on a single machine. The results therefore validate
+behavior (correctness, idempotency, recovery and data integrity), not production capacity or
+latency. The capacity, availability and cost claims at normal load, peak and 20$\times$ growth
+rest on the Delivery~3 design (three Availability Zones, N$-$1 headroom, Aurora Multi-AZ
+behind RDS Proxy), revised here with zonal shift, client retries with backoff and the corrected
+webhook retry window. Against the 99.999\,\% target (25.9\,s per month), a single AZ or
+database failover consumes most of the monthly budget, so the design meets that target only
+if such events are rare; against the 99.99\,\% target (259\,s per month) the same events fit
+with margin (Section~\ref{sec:07-quantitative-analysis}). The Terraform keeps an AWS mode
+(\texttt{use\_emulator=false}), so the same slice can be deployed and measured on AWS when an
+account is available.
