@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Levanta el prototipo completo con un solo comando (dueño: P1).
+# Brings up the whole prototype with a single command (owner: P1).
 #
-#   ./setup.sh                      # emulador Floci (por defecto)
-#   USE_EMULATOR=false ./setup.sh   # AWS real (AWS Academy); ver README
+#   ./setup.sh                      # Floci emulator (default)
+#   USE_EMULATOR=false ./setup.sh   # real AWS (AWS Academy); see README
 #
-# Pasos: dependencias -> docker compose -> esquema SQL -> empaquetado -> terraform apply
-#        -> .env.generated -> prueba de humo.
+# Steps: dependencies -> docker compose -> SQL schema -> packaging -> terraform apply
+#        -> .env.generated -> smoke test.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,11 +15,11 @@ USE_EMULATOR="${USE_EMULATOR:-true}"
 FLOCI="http://localhost:4566"
 export TF_VAR_use_emulator="$USE_EMULATOR"
 
-# .env opcional (ver .env.example). docker compose y scripts/tf.sh también lo leen,
-# así BD y Lambdas usan la misma contraseña también en `make deploy`.
+# Optional .env (see .env.example). docker compose and scripts/tf.sh read it too,
+# so the DB and the Lambdas use the same password in `make deploy` as well.
 if [[ -f .env ]]; then set -a; source .env; set +a; fi
 if [[ "$USE_EMULATOR" != "true" ]]; then
-  : "${TF_VAR_db_password:?en AWS real define TF_VAR_db_password}"
+  : "${TF_VAR_db_password:?on real AWS, set TF_VAR_db_password}"
   export DB_PASSWORD="$TF_VAR_db_password"
 fi
 
@@ -27,71 +27,71 @@ step() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 die()  { printf '  \033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
-# 1. Dependencias -------------------------------------------------------------
-step "Verificando dependencias"
+# 1. Dependencies -------------------------------------------------------------
+step "Checking dependencies"
 for cmd in docker curl zip python3; do
-  command -v "$cmd" >/dev/null 2>&1 || die "falta '$cmd'"
+  command -v "$cmd" >/dev/null 2>&1 || die "missing '$cmd'"
 done
-docker info >/dev/null 2>&1 || die "Docker no está corriendo o tu usuario no tiene permiso (¿grupo docker?)"
-docker compose version >/dev/null 2>&1 || die "falta el plugin 'docker compose' v2"
-if command -v terraform >/dev/null 2>&1; then ok "terraform local"; else ok "terraform vía Docker (hashicorp/terraform)"; fi
+docker info >/dev/null 2>&1 || die "Docker is not running or your user lacks permission (docker group?)"
+docker compose version >/dev/null 2>&1 || die "the 'docker compose' v2 plugin is missing"
+if command -v terraform >/dev/null 2>&1; then ok "local terraform"; else ok "terraform via Docker (hashicorp/terraform)"; fi
 if [[ "$USE_EMULATOR" != "true" ]]; then
-  # Se valida aquí y no después de esperar ~10 min a que se cree RDS.
-  command -v psql >/dev/null 2>&1 || die "falta 'psql' (cliente PostgreSQL): se usa para aplicar el esquema en RDS"
-  [[ -n "${TF_VAR_lab_role_arn:-}" ]] || printf '  \033[33m! TF_VAR_lab_role_arn vacío: Terraform intentará crear roles IAM (el Learner Lab no lo permite)\033[0m\n'
-  ok "psql (modo AWS real)"
+  # Checked here rather than after waiting ~10 min for RDS to be created.
+  command -v psql >/dev/null 2>&1 || die "missing 'psql' (PostgreSQL client): it is used to apply the schema on RDS"
+  [[ -n "${TF_VAR_lab_role_arn:-}" ]] || printf '  \033[33m! TF_VAR_lab_role_arn is empty: Terraform will try to create IAM roles (the Learner Lab does not allow it)\033[0m\n'
+  ok "psql (real AWS mode)"
 fi
 ok "docker, curl, zip, python3"
 
-# 2. Entorno local ------------------------------------------------------------
+# 2. Local environment ------------------------------------------------------------
 if [[ "$USE_EMULATOR" == "true" ]]; then
-  step "Levantando Floci, PostgreSQL y el receptor de webhooks"
+  step "Starting Floci, PostgreSQL and the webhook receiver"
   docker compose up -d --wait
   for _ in $(seq 1 60); do
     curl -sf "$FLOCI/_floci/health" >/dev/null && break
     sleep 1
   done
-  curl -sf "$FLOCI/_floci/health" >/dev/null || die "Floci no respondió en $FLOCI"
-  ok "Floci $(curl -s "$FLOCI/_floci/health" | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"])') en $FLOCI"
+  curl -sf "$FLOCI/_floci/health" >/dev/null || die "Floci did not respond at $FLOCI"
+  ok "Floci $(curl -s "$FLOCI/_floci/health" | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"])') at $FLOCI"
 
-  # Floci guarda todo en memoria: si se reinició, el estado de Terraform quedó obsoleto.
+  # Floci keeps everything in memory: if it restarted, the Terraform state is stale.
   if [[ -f infrastructure/terraform.tfstate ]] && \
      [[ "$(curl -s -o /dev/null -w '%{http_code}' "$FLOCI/restapis/t5api")" != "200" ]]; then
     rm -f infrastructure/terraform.tfstate infrastructure/terraform.tfstate.backup
-    ok "Floci se reinició: se descartó el estado de Terraform obsoleto"
+    ok "Floci was restarted: discarded the stale Terraform state"
   fi
 
-  step "Aplicando contracts/schema.sql"
+  step "Applying contracts/schema.sql"
   scripts/apply_schema.sh
 fi
 
-# 3. Empaquetado --------------------------------------------------------------
-step "Empaquetando Lambdas (src/* -> build/*.zip)"
+# 3. Packaging --------------------------------------------------------------
+step "Packaging Lambdas (src/* -> build/*.zip)"
 scripts/package_lambdas.sh
 
-# 4. Infraestructura ----------------------------------------------------------
-step "Aplicando Terraform (use_emulator=$USE_EMULATOR)"
+# 4. Infrastructure ----------------------------------------------------------
+step "Applying Terraform (use_emulator=$USE_EMULATOR)"
 scripts/tf.sh init -input=false -upgrade=false >/dev/null
 scripts/tf.sh apply -auto-approve -input=false
-ok "infraestructura aplicada"
+ok "infrastructure applied"
 
 if [[ "$USE_EMULATOR" != "true" ]]; then
-  step "Aplicando contracts/schema.sql en RDS"
+  step "Applying contracts/schema.sql on RDS"
   USE_EMULATOR=false DB_HOST="$(scripts/tf.sh output -raw db_host)" scripts/apply_schema.sh
 fi
 
-# 5. Salidas para el cliente --------------------------------------------------
-step "Escribiendo .env.generated"
+# 5. Outputs for the client --------------------------------------------------
+step "Writing .env.generated"
 API_BASE_URL="$(scripts/tf.sh output -raw api_base_url)"
 QUEUE_EVENTS_URL="$(scripts/tf.sh output -raw queue_events_url)"
 QUEUE_NOTIFICATIONS_URL="$(scripts/tf.sh output -raw queue_notifications_url)"
 if [[ "$USE_EMULATOR" == "true" ]]; then
-  # Las URLs internas usan el host 'floci' (red Docker); desde el host es localhost.
+  # Internal URLs use the 'floci' host (Docker network); from the host machine it is localhost.
   QUEUE_EVENTS_URL="${QUEUE_EVENTS_URL/http:\/\/floci:4566/$FLOCI}"
   QUEUE_NOTIFICATIONS_URL="${QUEUE_NOTIFICATIONS_URL/http:\/\/floci:4566/$FLOCI}"
 fi
 {
-  echo "# Generado por setup.sh — no editar a mano"
+  echo "# Generated by setup.sh — do not edit by hand"
   echo "USE_EMULATOR=$USE_EMULATOR"
   echo "API_BASE_URL=$API_BASE_URL"
   echo "QUEUE_EVENTS_URL=$QUEUE_EVENTS_URL"
@@ -111,21 +111,21 @@ fi
 } > .env.generated
 ok ".env.generated"
 
-# 6. Prueba de humo -----------------------------------------------------------
-step "Prueba de humo: GET /v1/payments/pay_smoke (la primera llamada incluye el cold start)"
+# 6. Smoke test -----------------------------------------------------------
+step "Smoke test: GET /v1/payments/pay_smoke (the first call includes the cold start)"
 code="$(curl -s -o /tmp/t5-smoke.$$ -w '%{http_code}' --max-time 90 "$API_BASE_URL/v1/payments/pay_smoke" || true)"
-# 2xx o 4xx = la API y payment-api responden (404 es válido para un pago inexistente).
-# 5xx o 000 = algo falla (Lambda caída, BD caída -> 503, timeout -> 504).
+# 2xx or 4xx = the API and payment-api are responding (404 is valid for a nonexistent payment).
+# 5xx or 000 = something is failing (Lambda down, DB down -> 503, timeout -> 504).
 if [[ "$code" =~ ^[24][0-9][0-9]$ ]]; then
-  ok "API respondió HTTP $code: $(head -c 200 /tmp/t5-smoke.$$)"
+  ok "API responded HTTP $code: $(head -c 200 /tmp/t5-smoke.$$)"
 else
-  printf '  \033[33m! la API respondió HTTP %s; revisa los logs con: make logs FN=payment_api\033[0m\n' "$code"
+  printf '  \033[33m! the API responded HTTP %s; check the logs with: make logs FN=payment_api\033[0m\n' "$code"
 fi
 rm -f /tmp/t5-smoke.$$
 
-printf '\n\033[1;32mListo.\033[0m API: %s\n' "$API_BASE_URL"
+printf '\n\033[1;32mDone.\033[0m API: %s\n' "$API_BASE_URL"
 if [[ "$USE_EMULATOR" == "true" ]]; then
-  echo "Siguiente: make demo   ·   make status   ·   consola web: $FLOCI/_floci/ui"
+  echo "Next: make demo   ·   make status   ·   web console: $FLOCI/_floci/ui"
 else
-  echo "Siguiente: make demo   ·   consola: AWS Console (us-east-1) del Learner Lab"
+  echo "Next: make demo   ·   console: Learner Lab AWS Console (us-east-1)"
 fi

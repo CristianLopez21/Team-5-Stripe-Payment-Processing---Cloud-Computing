@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Ejecuta Terraform en infrastructure/ (dueño: P1).
-# Usa el binario local si existe; si no, el contenedor oficial hashicorp/terraform,
-# así nadie del equipo necesita instalar Terraform.
+# Runs Terraform in infrastructure/ (owner: P1).
+# Uses the local binary if present; otherwise the official hashicorp/terraform container,
+# so nobody on the team needs to install Terraform.
 #
-# Todas las entradas pasan por aquí (setup.sh, make deploy, make redeploy-fn), así que este
-# script es el único que traduce el entorno a variables de Terraform:
-#   - USE_EMULATOR (true por defecto)         -> TF_VAR_use_emulator
-#   - DB_PASSWORD de .env (solo emulador)     -> TF_VAR_db_password
-#   - credenciales AWS_* y ~/.aws             -> contenedor de Terraform (para AWS real)
+# Every entry point goes through here (setup.sh, make deploy, make redeploy-fn), so this
+# script is the only one that maps the environment to Terraform variables:
+#   - USE_EMULATOR (true by default)          -> TF_VAR_use_emulator
+#   - DB_PASSWORD from .env (emulator only)   -> TF_VAR_db_password
+#   - AWS_* credentials and ~/.aws            -> Terraform container (for real AWS)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +16,7 @@ TF_IMAGE="hashicorp/terraform:1.9.8"
 if [[ -f "$ROOT/.env" ]]; then set -a; source "$ROOT/.env"; set +a; fi
 export TF_VAR_use_emulator="${TF_VAR_use_emulator:-${USE_EMULATOR:-true}}"
 if [[ "$TF_VAR_use_emulator" == "true" ]]; then
-  # Misma contraseña que usa docker compose para el contenedor postgres.
+  # Same password that docker compose uses for the postgres container.
   export TF_VAR_db_password="${TF_VAR_db_password:-${DB_PASSWORD:-t5localpass}}"
 fi
 
@@ -33,7 +33,7 @@ while IFS='=' read -r name _; do
   esac
 done < <(env)
 
-# Credenciales del Learner Lab en ~/.aws (HOME del contenedor es /tmp).
+# Learner Lab credentials in ~/.aws (the container's HOME is /tmp).
 aws_args=()
 if [[ -d "$HOME/.aws" ]]; then
   aws_args=(-v "$HOME/.aws:/tmp/.aws:ro")

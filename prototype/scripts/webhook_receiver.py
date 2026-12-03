@@ -1,8 +1,8 @@
-"""Receptor de webhooks de prueba (dueño: P1).
+"""Test webhook receiver (owner: P1).
 
-Simula el endpoint del vendedor. Responde 200 y registra cada petición en una línea JSON.
+Simulates the merchant's endpoint. Responds 200 and logs each request as a single JSON line.
 Variables:
-  WEBHOOK_FAIL=1  -> responde 500 a todo (para probar reintentos del webhook_worker).
+  WEBHOOK_FAIL=1  -> responds 500 to everything (to test webhook_worker retries).
 """
 import json
 import os
@@ -39,9 +39,9 @@ class Handler(BaseHTTPRequestHandler):
             self._respond(200, {"received": True})
 
     def log_message(self, *args):
-        pass  # el log útil ya se imprime en do_POST
+        pass  # the useful log line is already printed in do_POST
 
 
 if __name__ == "__main__":
-    # Multihilo: webhook_worker entrega lotes en paralelo y P4 lo usa en pruebas de carga.
+    # Multithreaded: webhook_worker delivers batches in parallel and P4 uses it in load tests.
     ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
