@@ -32,7 +32,8 @@ from common.log import log
 
 _WEBHOOK_TIMEOUT_S = 2
 _DELIVERY_TTL_SECONDS = 30 * 24 * 3600  # 30 days (dynamodb-tables.md)
-_MAX_BACKOFF_S = 300  # never exceed the SQS 15-minute ceiling; stay within Scenario C
+_BASE_BACKOFF_S = 30  # first retry after 30 s; must exceed the 2 s webhook timeout by far
+_MAX_BACKOFF_S = 300  # never exceed the SQS 15-minute ceiling
 
 
 def _signature(secret, timestamp, body):
@@ -102,8 +103,13 @@ def _receive_count(record):
 
 
 def _backoff_seconds(receive_count):
-    """Exponential backoff: 2, 4, 8, 16 ... capped. receive_count is 1 on first try."""
-    return min(_MAX_BACKOFF_S, 2 ** receive_count)
+    """Exponential backoff: 30, 60, 120, 240, then capped at 300 s.
+
+    receive_count is 1 on the first try. With maxReceiveCount = 5 a message is retried after
+    30 + 60 + 120 + 240 = 450 s (about 7.5 minutes) of seller-endpoint failures before it is
+    moved to t5-notifications-dlq, from where chaos/redrive_dlq.py can replay it.
+    """
+    return min(_MAX_BACKOFF_S, _BASE_BACKOFF_S * 2 ** (receive_count - 1))
 
 
 def _extend_visibility(record, receive_count):
