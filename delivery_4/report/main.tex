@@ -12,8 +12,8 @@
 \usepackage{float}
 \usepackage[hyphens]{url}
 \IfFileExists{placeins.sty}{\usepackage[section]{placeins}}{}
-\IfFileExists{xurl.sty}{\usepackage{xurl}}{}
 \usepackage{hyperref}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{}
 \def\UrlBreaks{\do\/\do\.}
 \def\UrlBigBreaks{\do\/}
 \setlength{\emergencystretch}{3em}
@@ -29,7 +29,7 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit}
 
-\newcommand{\repourl}{\url{https://github.com/CristianLopez21/Team-5-Stripe-Payment-Processing---Cloud-Computing}}
+\newcommand{\repourl}{\href{https://github.com/CristianLopez21/Team-5-Stripe-Payment-Processing---Cloud-Computing}{\texttt{github.com/CristianLopez21/Team-5-Stripe-Payment-Processing{-}{-}{-}Cloud-Computing}}}
 
 \title{Stripe Payment Processing\\Delivery 4 --- Prototype, Resilience \& Final Architecture}
 \author{%

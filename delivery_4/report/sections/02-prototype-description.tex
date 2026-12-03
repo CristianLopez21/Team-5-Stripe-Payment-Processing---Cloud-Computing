@@ -7,50 +7,8 @@ The prototype implements UC-01, Make a Payment. The local flow below follows the
 
 \begin{figure}[!htbp]
 \centering
-\resizebox{0.98\linewidth}{!}{%
-\begin{tikzpicture}[
-  box/.style={draw,rounded corners,align=center,minimum width=2.35cm,
-    minimum height=0.62cm,font=\scriptsize},
-  store/.style={box,fill=gray!12},
-  queue/.style={box,fill=blue!8},
-  flow/.style={-{Stealth[length=1.8mm]},thick},
-  async/.style={flow,dashed}
-]
-\node[box] (client) at (0,0) {Client};
-\node[box] (gateway) at (0,-0.95) {API Gateway REST\\(Floci)};
-\node[box] (api) at (0,-1.9) {t5-payment-api};
-\node[store] (idem) at (-4.1,-3.2) {DynamoDB\\t5-idempotency\\TTL 24 h};
-\node[box] (fraud) at (-1.6,-3.2) {t5-fraud-scoring};
-\node[box] (bank) at (1.6,-3.2) {t5-bank-sim};
-\node[store] (payments) at (4.1,-3.2) {PostgreSQL\\payments + outbox};
-\node[queue] (events) at (0,-4.65) {SQS t5-payment-events\\+ DLQ};
-\node[box] (relay) at (4.1,-4.65) {t5-outbox-relay\\(EventBridge, 60 s)};
-\node[box] (ledger) at (0,-5.85) {t5-ledger-worker};
-\node[store] (ledgerdb) at (-2.15,-7.05) {PostgreSQL\\ledger};
-\node[queue] (notifications) at (2.15,-7.05) {SQS t5-notifications\\+ DLQ};
-\node[box] (webhook) at (2.15,-8.25) {t5-webhook-worker\\(HMAC, backoff)};
-\node[store] (deliveries) at (-0.25,-9.45) {DynamoDB\\t5-webhook-deliveries};
-\node[box] (seller) at (4.55,-9.45) {Seller webhook endpoint};
-\node[font=\scriptsize] at (1.9,-10.25) {Both SQS queues use DLQs (\texttt{maxReceiveCount}=5).};
-
-\draw[flow] (client) -- (gateway);
-\draw[flow] (gateway) -- (api);
-\draw[flow] (api.west) -| (idem.north);
-\draw[flow] (api) -- (fraud);
-\draw[flow] (api) -- (bank);
-\draw[flow] (api.east) -| (payments.north);
-\draw[flow] (api) -- node[pos=0.78,right,font=\tiny]{direct publish} (events);
-\draw[flow] (payments) -- node[right,font=\tiny]{unsent outbox rows} (relay);
-\draw[async] (relay.west) -- node[above,fill=white,font=\tiny]{publish} (events.east);
-\draw[flow] (events) -- (ledger);
-\draw[flow] (ledger) -- (ledgerdb);
-\draw[flow] (ledger) -- (notifications);
-\draw[flow] (notifications) -- (webhook);
-\draw[flow] (webhook) -- (deliveries);
-\draw[flow] (webhook) -- (seller);
-\end{tikzpicture}%
-}
-\caption{Local Floci vertical slice: synchronous payment processing and asynchronous ledger/webhook handling.}
+\includegraphics[width=\linewidth]{../diagrams/prototype_slice.png}
+\caption{Local Floci vertical slice: synchronous payment processing and asynchronous ledger/webhook handling. Solid arrows are synchronous calls and dashed arrows asynchronous messages; every Floci resource name carries the \texttt{t5-} prefix. Drawn with the official AWS Architecture Icons (\texttt{delivery\_4/diagrams/}).}
 \label{fig:prototype-vertical-slice}
 \end{figure}
 
