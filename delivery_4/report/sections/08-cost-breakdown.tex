@@ -1,4 +1,3 @@
-% OWNER: P1 — solo esta persona edita este archivo (ver delivery_4/plan/00-overview.md §8)
 \section{Final Cost Breakdown}
 \label{sec:08-cost-breakdown}
 
@@ -71,23 +70,85 @@ These comparisons are not AWS failover times or SLA measurements.
 
 \subsection{Resilience Resources and Incremental Cost}
 \label{sec:11-resilience-costs}
+The D3 estimate already contains the main resilience resources, so the delta of each one can
+be computed from the D3 resource quantities (D3 Tables~51--52) and the official AWS prices for
+us-east-1. Instance prices are taken from the AWS Price List (\texttt{AmazonRDS} offer,
+us-east-1, publication of 2026-12-02), Aurora PostgreSQL I/O-Optimized on-demand, 730 hours per
+month: db.r7g.xlarge USD~0.719/h, 2xlarge 1.437, 4xlarge 2.874, 8xlarge 5.749 and 16xlarge
+11.497. RDS Proxy costs USD~0.015 per vCPU-hour of the instances behind it~\cite{awsrdsprice}.
+Aurora storage is replicated six ways across three AZs in every configuration, so the storage
+cost does not change with the number of instances.
+
 \begin{center}
 \small
-\begin{tabular}{p{4.0cm}p{4.6cm}p{5.9cm}}
+\begin{tabular}{p{3.6cm}p{5.0cm}rr}
 \toprule
-Resource & Relationship to D3 baseline & Incremental cost status \\
+Resilience resource & What it buys & Initial (USD/month) & 20$\times$ (USD/month) \\
 \midrule
-Multi-AZ Aurora & Included in D3 architecture: three instances per cluster across three AZs (Section~5.2.3). & Aggregate estimate does not expose a line item; incremental cost is not separable. \\
-RDS Proxy & Included in D3 architecture per cluster (Section~5.2.3). & Aggregate estimate does not expose a line item; incremental cost is not separable. \\
-N$-$1 compute headroom & Included in D3 sizing method: each AZ supports 50\,\% of peak, for 150\,\% aggregate across three AZs (Section~3.2). & Included in the D3 capacity plan; separate price is not available. \\
-ARC zonal shift & Additional to the D3 design described in this report. & Not quantified: no scenario-specific price calculation or itemized estimate is in the repository. \\
-AWS Fault Injection Service game days & Additional operational validation proposed in Delivery~4. & Not quantified: no experiment cadence, action inventory, or pricing calculation is in the repository. \\
-Provisioned Concurrency & Optional alternative/mitigation for Lambda cold starts, not part of the D3 Fargate production design. & Not quantified: no Lambda workload or pricing calculation is available. \\
+Aurora Multi-AZ: 2 replicas per cluster (18 clusters at 1$\times$, 227 at 20$\times$) &
+Writer failover in $<$30\,s instead of recreating the instance ($<$10\,min); RPO\,=\,0 (NFR-07) &
+176,249.74 & 2,604,904.26 \\
+RDS Proxy (2,016 vCPU at 1$\times$, 29,796 at 20$\times$) &
+Connections survive a failover; pool limits at 20$\times$ &
+22,075.20 & 326,266.20 \\
+N$-$1 compute headroom (1/3 of Fargate capacity) &
+100\,\% of peak with one AZ lost &
+1,629.18 & 32,583.55 \\
+ARC zonal shift and autoshift (new in D4) &
+Drains an impaired AZ from the load balancers in minutes &
+0.00 & 0.00 \\
+AWS FIS game day, monthly (new in D4) &
+3 scenarios $\times$ 2 actions $\times$ 30\,min = 180 action-minutes at USD~0.10 &
+18.00 & 18.00 \\
+Client retry with \texttt{Retry-After}; corrected webhook backoff (new in D4) &
+Scenarios A and C absorbed without losing acknowledged work &
+0.00 & 0.00 \\
+\midrule
+\multicolumn{2}{l}{Total cost of resilience} & 199,972.12 & 2,963,772.01 \\
+\multicolumn{2}{l}{Share of the D3 monthly total} & 47.7\,\% & 44.9\,\% \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The D3 initial and 20$\times$ aggregate amounts therefore remain USD~418{,}921.92/month
-and USD~6{,}595{,}033.10/month, respectively, before unpriced additions. A revised all-in
-total including ARC, game days, or Provisioned Concurrency cannot be calculated from the
-repository. No zero-cost or cost-effectiveness claim is made for those additions.
+ARC zonal shift and zonal autoshift carry no additional charge~\cite{awsarcprice}; FIS is billed
+at USD~0.10 per action-minute~\cite{awsfisprice}. The FIS figure covers the experiments only,
+not the temporary environment they run in. The Multi-AZ delta is the cost of the two replicas
+per cluster compared with a single-instance cluster, which is the ``2$\times$ the instance
+cost'' of the assignment applied per cluster: each cluster pays three instances instead of one.
+
+\paragraph{Final monthly cost.}
+The only additions of Delivery~4 that are not already in the D3 estimate are ARC (free), the
+FIS game days (USD~18/month) and code changes (free). The final monthly cost is therefore
+\textbf{USD~418{,}939.92 at the initial workload} and \textbf{USD~6{,}595{,}051.10 at
+20$\times$}, i.e. the D3 totals plus USD~18. Excluded, as in D3, are additional production
+regions, the disaster-recovery region and the test environment for game days.
+
+\paragraph{Cost-effectiveness against the SLA.}
+\begin{itemize}
+  \item \textbf{Aurora Multi-AZ (justified, required).} Without a replica, Aurora recreates a
+        failed writer in under 10 minutes~\cite{awsaurorha}: one such event is 600\,s, which
+        is 23 times the 99.999\,\% monthly budget (25.92\,s) and more than twice the 99.99\,\%
+        budget (259.2\,s). With replicas, failover typically completes in under 30\,s, within
+        the 99.99\,\% budget. It is also the only way to meet RPO\,=\,0 on an AZ loss
+        (NFR-07). It is the largest resilience cost and it cannot be removed.
+  \item \textbf{Two replicas rather than one (justified at 99.999\,\%, optional at 99.99\,\%).}
+        A cluster with one replica still fails over in under 30\,s, and would save
+        USD~88{,}124.87/month at 1$\times$. The second replica keeps a failover target
+        available while the first is being replaced and serves reads. It is worth its cost
+        under the 99.999\,\% target and is the first candidate to cut if the team adopts
+        99.99\,\% only.
+  \item \textbf{RDS Proxy (justified).} USD~22{,}075/month (5.3\,\% of the total) shortens the
+        reconnection after a failover and keeps the 20$\times$ connection count within the
+        Aurora limits (D3 Section~9.3). Scenario~C showed that reconnection is where the
+        application loses time after the database returns.
+  \item \textbf{N$-$1 headroom (justified).} At USD~1{,}629/month it is the cheapest resilience
+        measure, and without it an AZ loss at peak leaves 2/3 of the needed capacity.
+  \item \textbf{ARC, game days and client retries (justified).} They cost at most USD~18/month
+        and they are what turns the Scenario~B window from ``until the health checks
+        converge'' into a controlled, rehearsed operation.
+\end{itemize}
+Even with all of these resources, one AZ or database failover (Scenarios~B and~C) uses more
+than the 99.999\,\% monthly budget on its own (Section~\ref{sec:07-quantitative-analysis}).
+Meeting 99.999\,\% would require an active-active second region, which D3 already excludes
+for cost. The design therefore meets 99.99\,\% with margin and 99.999\,\% only in months
+without an AZ or database failover.
